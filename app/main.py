@@ -53,7 +53,7 @@ async def lifespan(app: FastAPI):
     # Never run open to the world because a variable was forgotten.
     if settings.auth_disabled:
         logging.getLogger("uvicorn.error").warning("AUTH_DISABLED: anyone who can reach this server can use the app")
-    elif not settings.username or not settings.password:
+    elif not settings.users:
         raise RuntimeError("APP_USERNAME and APP_PASSWORD must be set")
     jobs.start()
     yield
@@ -72,9 +72,12 @@ def _authorized(header: str) -> bool:
         username, _, password = base64.b64decode(encoded, validate=True).partition(b":")
     except (binascii.Error, ValueError):
         return False
-    user_ok = secrets.compare_digest(username, settings.username.encode())
-    password_ok = secrets.compare_digest(password, settings.password.encode())
-    return user_ok and password_ok
+    # Check every login, so the time spent does not reveal which name exists.
+    matches = [
+        secrets.compare_digest(username, name.encode()) & secrets.compare_digest(password, expected.encode())
+        for name, expected in settings.users
+    ]
+    return any(matches)
 
 
 @app.middleware("http")

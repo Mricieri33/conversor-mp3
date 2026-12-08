@@ -20,6 +20,10 @@ start() {
   local password
   password="$(value APP_PASSWORD)"
   [ "${#password}" -ge 16 ] || fail "APP_PASSWORD precisa de 16 caracteres ou mais"
+  if [ -n "$(value APP_USERNAME_2)" ]; then
+    password="$(value APP_PASSWORD_2)"
+    [ "${#password}" -ge 16 ] || fail "APP_PASSWORD_2 precisa de 16 caracteres ou mais"
+  fi
 
   docker network inspect "$NETWORK" >/dev/null 2>&1 ||
     docker network create --subnet "$SUBNET" \

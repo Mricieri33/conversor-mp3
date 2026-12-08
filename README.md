@@ -83,6 +83,7 @@ python -m app.converter 'URL-DO-VIDEO' mp3
 |---|---|---|---|
 | `APP_USERNAME` | sim, com login | | usuário do login |
 | `APP_PASSWORD` | sim, com login | | senha do login; use uma longa |
+| `APP_USERNAME_2`, `APP_PASSWORD_2` | não | | segundo login, para outra pessoa |
 | `AUTH_DISABLED` | não | `false` | `true` dispensa o login e deixa o site aberto |
 | `MAX_DURATION_MINUTES` | não | `10` | duração máxima do vídeo |
 | `FILE_TTL_MINUTES` | não | `10` | prazo para apagar arquivo não baixado |
@@ -151,6 +152,14 @@ sudo ./scripts/bloquear-rede-local.sh instalar    # impede acesso à sua rede
 ./scripts/rodar-protegido.sh verificar            # confere o bloqueio
 sudo tailscale funnel --bg 8033                   # publica
 tailscale funnel status                           # mostra o endereço
+```
+
+Para definir ou trocar um login (1 é o seu, 2 é o de outra pessoa) e aplicar:
+
+```bash
+./scripts/usuario.sh 1
+./scripts/usuario.sh 2
+./scripts/rodar-protegido.sh
 ```
 
 Para parar:
