@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Creates or changes a login in .env, without showing it in the shell history.
-# Usage: usuario.sh 1|2|3        (1 is the main login, 2 and 3 are other people)
-#        usuario.sh 2|3 remover
+# Usage: usuario.sh 1 a 9        (1 is the main login, 2 to 9 are other people)
+#        usuario.sh 2 a 9 remover
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ENV_FILE="${ENV_FILE:-.env}"
@@ -10,9 +10,8 @@ fail() { echo "ERRO: $*" >&2; exit 1; }
 
 case "${1:-}" in
   1) suffix="" ;;
-  2) suffix="_2" ;;
-  3) suffix="_3" ;;
-  *) fail "use: usuario.sh 1|2|3, ou usuario.sh 2|3 remover" ;;
+  [2-9]) suffix="_$1" ;;
+  *) fail "use: usuario.sh NUMERO (1 a 9), ou usuario.sh NUMERO remover" ;;
 esac
 [ -f "$ENV_FILE" ] || fail "$ENV_FILE não existe"
 
@@ -37,7 +36,7 @@ fi
 read -r -p "Nome de usuário: " username
 [[ "$username" =~ ^[A-Za-z0-9._-]{3,32}$ ]] || fail "use de 3 a 32 letras, números, ponto, hífen ou _"
 # Two logins with the same name would stop the server from starting.
-if grep -E '^APP_USERNAME(_[23])?=' "$ENV_FILE" | grep -v "^APP_USERNAME${suffix}=" | cut -d= -f2- | grep -qxF -- "$username"; then
+if grep -E '^APP_USERNAME(_[2-9])?=' "$ENV_FILE" | grep -v "^APP_USERNAME${suffix}=" | cut -d= -f2- | grep -qxF -- "$username"; then
   fail "esse nome já é usado por outra conta"
 fi
 read -r -s -p "Senha (6 ou mais; Enter para gerar uma): " password

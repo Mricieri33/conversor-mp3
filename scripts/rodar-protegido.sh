@@ -20,7 +20,7 @@ start() {
   local password
   password="$(value APP_PASSWORD)"
   [ "${#password}" -ge 6 ] || fail "APP_PASSWORD precisa de 6 caracteres ou mais"
-  for suffix in _2 _3; do
+  for suffix in _{2..9}; do
     [ -n "$(value "APP_USERNAME$suffix")" ] || continue
     password="$(value "APP_PASSWORD$suffix")"
     [ "${#password}" -ge 6 ] || fail "APP_PASSWORD$suffix precisa de 6 caracteres ou mais"

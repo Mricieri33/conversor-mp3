@@ -41,9 +41,9 @@ def _auth_disabled() -> bool:
 
 
 def _users() -> tuple[tuple[str, str], ...]:
-    """APP_USERNAME/APP_PASSWORD, plus optional logins with suffixes _2 and _3."""
+    """APP_USERNAME/APP_PASSWORD, plus optional logins with suffixes _2 to _9."""
     users = []
-    for suffix in ("", "_2", "_3"):
+    for suffix in ("", *(f"_{number}" for number in range(2, 10))):
         name = os.getenv(f"APP_USERNAME{suffix}", "")
         password = os.getenv(f"APP_PASSWORD{suffix}", "")
         if bool(name) != bool(password):
