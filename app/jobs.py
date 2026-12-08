@@ -31,7 +31,7 @@ class TooManyRequests(ConversionError):
     message = "Muitos pedidos. Aguarde alguns minutos e tente novamente."
 
 
-# Limits that protect an open site from being flooded.
+# Limits that protect the site from being flooded. A "client" is a login or an address.
 CLIENT_WINDOW_SECONDS = 600
 MAX_ACTIVE_PER_CLIENT = 2
 
@@ -114,6 +114,7 @@ class JobManager:
             self._jobs[job.id] = job
             self._queue.append(job.id)
             self._changed.notify_all()
+            log.info("job accepted from %s", client or "unknown")
             return replace(job)
 
     def get(self, job_id: str) -> tuple[Job | None, int]:

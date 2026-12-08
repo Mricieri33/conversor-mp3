@@ -20,6 +20,7 @@ from starlette.background import BackgroundTask
 from app.config import BASE_DIR, load_settings
 from app.converter import ConversionError
 from app.jobs import JobManager
+from app.security import LoginGuard
 
 APP_DIR = BASE_DIR / "app"
 templates = Jinja2Templates(directory=APP_DIR / "templates")
@@ -41,6 +42,8 @@ PUBLIC_PATHS = {
     "/static/icons/apple-touch-icon.png",
     "/static/icons/favicon-48.png",
 }
+guard = LoginGuard()
+log = logging.getLogger("uvicorn.error")
 # The form holds one address and one option; anything bigger is not from this page.
 MAX_BODY_BYTES = 10_000
 
@@ -52,8 +55,8 @@ INTERRUPTED = "Conversão interrompida, tente novamente."
 async def lifespan(app: FastAPI):
     # Never run open to the world because a variable was forgotten.
     if settings.auth_disabled:
-        logging.getLogger("uvicorn.error").warning("AUTH_DISABLED: anyone who can reach this server can use the app")
-    elif not settings.username or not settings.password:
+        log.warning("AUTH_DISABLED: anyone who can reach this server can use the app")
+    elif not settings.users:
         raise RuntimeError("APP_USERNAME and APP_PASSWORD must be set")
     jobs.start()
     yield
@@ -64,29 +67,54 @@ app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 
 
-def _authorized(header: str) -> bool:
+def _authorized(header: str) -> str | None:
+    """Return the name of the login that matches, if any."""
     scheme, _, encoded = header.partition(" ")
     if scheme.lower() != "basic":
-        return False
+        return None
     try:
         username, _, password = base64.b64decode(encoded, validate=True).partition(b":")
     except (binascii.Error, ValueError):
-        return False
-    user_ok = secrets.compare_digest(username, settings.username.encode())
-    password_ok = secrets.compare_digest(password, settings.password.encode())
-    return user_ok and password_ok
+        return None
+    # Check every login, so the time spent does not reveal which name exists.
+    found = None
+    for name, expected in settings.users:
+        if secrets.compare_digest(username, name.encode()) & secrets.compare_digest(password, expected.encode()):
+            found = name
+    return found
 
 
 @app.middleware("http")
 async def basic_auth(request: Request, call_next):
-    protected = not settings.auth_disabled and request.url.path not in PUBLIC_PATHS
-    if protected and not _authorized(request.headers.get("authorization", "")):
+    request.state.user = None
+    if settings.auth_disabled or request.url.path in PUBLIC_PATHS:
+        return await call_next(request)
+
+    address = client_address(request)
+    header = request.headers.get("authorization", "")
+    wait = guard.seconds_locked(address)
+    if not wait:
+        request.state.user = _authorized(header)
+        if request.state.user:
+            return await call_next(request)
+        # A first visit has no password yet: only a wrong one counts.
+        if header:
+            log.warning("wrong password from %s", address)
+            if guard.failed(address):
+                log.warning("login locked for %s", address)
+                wait = guard.lock_seconds
+    if wait:
+        minutes = (wait + 59) // 60
         return PlainTextResponse(
-            "Login necessário.",
-            status_code=401,
-            headers={"WWW-Authenticate": 'Basic realm="conversor-mp3", charset="UTF-8"'},
+            f"Muitas senhas erradas. Tente novamente em {minutes} min.",
+            status_code=429,
+            headers={"Retry-After": str(wait)},
         )
-    return await call_next(request)
+    return PlainTextResponse(
+        "Login necessário.",
+        status_code=401,
+        headers={"WWW-Authenticate": 'Basic realm="conversor-mp3", charset="UTF-8"'},
+    )
 
 
 def content_disposition(filename: str) -> str:
@@ -111,11 +139,24 @@ async def limit_body_size(request: Request, call_next):
     return await call_next(request)
 
 
+def client_key(request: Request) -> str:
+    """Who the request limit counts: the login, or the address on an open site."""
+    if request.state.user:
+        return f"login:{request.state.user}"
+    return client_address(request)
+
+
 def client_address(request: Request) -> str:
     # On Render every connection comes from its proxy, which reports the visitor here.
     # A visitor may forge this value, which is why there is also an hourly total.
-    forwarded = request.headers.get("x-forwarded-for", "") if settings.on_render else ""
-    return forwarded.split(",")[0].strip() or (request.client.host if request.client else "")
+    forwarded = request.headers.get("x-forwarded-for", "")
+    address = ""
+    if settings.on_render:
+        address = forwarded.split(",")[0]
+    elif settings.trust_proxy:
+        # A local tunnel: only the entry it added itself, the last one, is reliable.
+        address = forwarded.split(",")[-1]
+    return address.strip() or (request.client.host if request.client else "")
 
 
 @app.get("/health", response_class=PlainTextResponse)
@@ -139,7 +180,7 @@ async def create_job(
     if hx_request != "true":
         return PlainTextResponse("Requisição não permitida.", status_code=403)
     try:
-        job = jobs.submit(url, audio_format, client_address(request))
+        job = jobs.submit(url, audio_format, client_key(request))
     except ConversionError as error:
         return _card(request, state="failed", error=str(error))
     _, position = jobs.get(job.id)

@@ -8,8 +8,10 @@ o servidor converte e o arquivo vai para a pasta Downloads do seu aparelho.
   - **MP3 320:** recodificado a 320 kbps; bem mais lento.
 - Nome do arquivo: cantor e música (o título até o primeiro parêntese).
 - Uma conversão por vez; as demais esperam na fila (até 10).
-- Limite de pedidos: 2 em andamento e 5 a cada 10 minutos por visitante, e 30 por
-  hora no total. Reiniciar o servidor zera a contagem.
+- Após 8 senhas erradas em 15 minutos, o endereço fica bloqueado por 15 minutos.
+  Reiniciar o container libera.
+- Limite de pedidos: 2 em andamento e 5 a cada 10 minutos por login (ou por
+  endereço, com o login desligado), e 30 por hora no total. Reiniciar o servidor zera a contagem.
 - Nada fica guardado: o arquivo é apagado após o download, ou em 10 minutos.
 - Login (HTTP Basic Auth, usuário e senha pedidos pelo navegador), ligado por
   padrão e desligável com `AUTH_DISABLED=true`.
@@ -83,11 +85,13 @@ python -m app.converter 'URL-DO-VIDEO' mp3
 |---|---|---|---|
 | `APP_USERNAME` | sim, com login | | usuário do login |
 | `APP_PASSWORD` | sim, com login | | senha do login; use uma longa |
+| `APP_USERNAME_2`, `APP_PASSWORD_2` | não | | segundo login, para outra pessoa |
 | `AUTH_DISABLED` | não | `false` | `true` dispensa o login e deixa o site aberto |
 | `MAX_DURATION_MINUTES` | não | `10` | duração máxima do vídeo |
 | `FILE_TTL_MINUTES` | não | `10` | prazo para apagar arquivo não baixado |
-| `RATE_LIMIT_PER_CLIENT` | não | `5` | pedidos por visitante a cada 10 minutos |
+| `RATE_LIMIT_PER_CLIENT` | não | `5` | pedidos por login a cada 10 minutos |
 | `RATE_LIMIT_PER_HOUR` | não | `30` | pedidos por hora, somando todos |
+| `TRUST_PROXY` | não | `false` | `true` atrás de um túnel no seu computador |
 | `PORT` | não | `10000` | porta do servidor no container; o Render define sozinho |
 
 Sem usuário e senha o servidor não inicia, salvo com `AUTH_DISABLED=true`.
@@ -138,6 +142,59 @@ offline.
 - **Atualização.** Quando o YouTube muda, atualize a versão do `yt-dlp` em
   `requirements.txt` e gere a imagem de novo.
 
+## Publicar a partir do seu computador (Tailscale Funnel)
+
+O app roda num container protegido, que escuta apenas em `127.0.0.1:8033`. O
+Funnel cria um endereço HTTPS público que leva só até ele. A senha é
+obrigatória, com 6 caracteres ou mais; senhas longas continuam mais seguras.
+
+```bash
+./scripts/rodar-protegido.sh                      # monta e inicia
+sudo ./scripts/bloquear-rede-local.sh instalar    # impede acesso à sua rede
+./scripts/rodar-protegido.sh verificar            # confere o bloqueio
+sudo tailscale funnel --bg 8033                   # publica
+tailscale funnel status                           # mostra o endereço
+```
+
+Para definir ou trocar um login (1 é o seu, 2 é o de outra pessoa) e aplicar:
+
+```bash
+./scripts/usuario.sh 1
+./scripts/usuario.sh 2
+./scripts/rodar-protegido.sh
+```
+
+### Início automático
+
+Docker, Tailscale e o firewall iniciam com o computador, o container volta
+sozinho (`--restart unless-stopped`) e o Funnel ligado com `--bg` é mantido.
+Confira com:
+
+```bash
+systemctl is-enabled docker tailscaled conversor33-firewall
+```
+
+Depois de `rodar-protegido.sh parar`, é preciso iniciar de novo à mão. O
+computador não pode estar suspenso.
+
+### Ver se está sendo usado
+
+```bash
+./scripts/status.sh          # resumo
+./scripts/status.sh vivo     # acompanha em tempo real (Ctrl+C para sair)
+```
+
+Para parar:
+
+```bash
+sudo tailscale funnel reset      # apaga toda a configuração do Funnel
+./scripts/rodar-protegido.sh parar
+sudo ./scripts/bloquear-rede-local.sh remover
+```
+
+Isolamento de container reduz o risco, mas não o elimina. Mantenha o sistema, o
+Docker e o `yt-dlp` atualizados.
+
 ## Estrutura
 
 ```
@@ -145,13 +202,14 @@ app/main.py        rotas FastAPI
 app/converter.py   lógica do yt-dlp, sem código web
 app/jobs.py        fila, status e limpeza
 app/config.py      variáveis de ambiente
+app/security.py    bloqueio após senhas erradas
 app/templates/     páginas HTML
 app/static/        CSS, JavaScript e HTMX 2.0.11
 ```
 
 ## Fluxo de Git
 
-- Branch única: `main`. O Render faz deploy automático a partir dela.
+- Mudanças em uma branch própria, enviadas por pull request para a `main`.
 - Mensagens no padrão Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`.
 - Antes de cada commit, confira `git status` e `git diff --stat`.
 - Nunca versione `.env`, `tmp/`, `.venv/`, `__pycache__/` nem arquivos de áudio.

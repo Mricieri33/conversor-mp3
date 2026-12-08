@@ -18,14 +18,14 @@ def _positive_int(name: str, default: int) -> int:
 
 @dataclass(frozen=True)
 class Settings:
-    username: str
-    password: str
+    users: tuple[tuple[str, str], ...]
     auth_disabled: bool
     max_duration_minutes: int
     file_ttl_minutes: int
     rate_limit_per_client: int
     rate_limit_per_hour: int
     on_render: bool
+    trust_proxy: bool
     tmp_dir: Path
 
 
@@ -34,15 +34,28 @@ def _auth_disabled() -> bool:
     return os.getenv("AUTH_DISABLED", "").strip().lower() == "true"
 
 
+def _users() -> tuple[tuple[str, str], ...]:
+    """APP_USERNAME/APP_PASSWORD, plus an optional second login with suffix _2."""
+    users = []
+    for suffix in ("", "_2"):
+        name = os.getenv(f"APP_USERNAME{suffix}", "")
+        password = os.getenv(f"APP_PASSWORD{suffix}", "")
+        if bool(name) != bool(password):
+            raise RuntimeError(f"APP_USERNAME{suffix} and APP_PASSWORD{suffix} must be set together")
+        if name:
+            users.append((name, password))
+    return tuple(users)
+
+
 def load_settings() -> Settings:
     return Settings(
-        username=os.getenv("APP_USERNAME", ""),
-        password=os.getenv("APP_PASSWORD", ""),
+        users=_users(),
         auth_disabled=_auth_disabled(),
         max_duration_minutes=_positive_int("MAX_DURATION_MINUTES", 10),
         file_ttl_minutes=_positive_int("FILE_TTL_MINUTES", 10),
         rate_limit_per_client=_positive_int("RATE_LIMIT_PER_CLIENT", 5),
         rate_limit_per_hour=_positive_int("RATE_LIMIT_PER_HOUR", 30),
         on_render=bool(os.getenv("RENDER")),
+        trust_proxy=os.getenv("TRUST_PROXY", "").strip().lower() == "true",
         tmp_dir=BASE_DIR / "tmp",
     )
