@@ -24,6 +24,8 @@ docker ps -a --filter "name=^${NAME}$" --format '{{.Status}}  {{.Ports}}'
 docker stats --no-stream --format 'CPU {{.CPUPerc}}  memória {{.MemUsage}}' "$NAME"
 echo "conversões em andamento ou aguardando download: $(docker exec "$NAME" ls -A tmp | wc -l)"
 
+echo "redes de casa conhecidas: $(docker exec "$NAME" sh -c 'cat /tmp/home-networks 2>/dev/null | wc -l')"
+
 echo "== Funnel (endereço público)"
 tailscale funnel status 2>&1 | grep -E 'https://|proxy|No serve' | grep -v '^#' || true
 

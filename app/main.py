@@ -20,7 +20,7 @@ from starlette.background import BackgroundTask
 from app.config import BASE_DIR, load_settings
 from app.converter import ConversionError
 from app.jobs import JobManager
-from app.security import LoginGuard
+from app.security import LoginGuard, is_home
 
 APP_DIR = BASE_DIR / "app"
 templates = Jinja2Templates(directory=APP_DIR / "templates")
@@ -58,6 +58,9 @@ async def lifespan(app: FastAPI):
         log.warning("AUTH_DISABLED: anyone who can reach this server can use the app")
     elif not settings.users:
         raise RuntimeError("APP_USERNAME and APP_PASSWORD must be set")
+    # A typo here would lock everyone out at home, so fail at once.
+    if settings.home_only_user and settings.home_only_user not in [name for name, _ in settings.users]:
+        raise RuntimeError("HOME_ONLY_USER must be one of the configured logins")
     jobs.start()
     yield
     jobs.stop()
@@ -84,6 +87,14 @@ def _authorized(header: str) -> str | None:
     return found
 
 
+def _ask_login(message: str) -> PlainTextResponse:
+    return PlainTextResponse(
+        message,
+        status_code=401,
+        headers={"WWW-Authenticate": 'Basic realm="conversor-mp3", charset="UTF-8"'},
+    )
+
+
 @app.middleware("http")
 async def basic_auth(request: Request, call_next):
     request.state.user = None
@@ -96,6 +107,13 @@ async def basic_auth(request: Request, call_next):
     if not wait:
         request.state.user = _authorized(header)
         if request.state.user:
+            if (
+                settings.home_only_user
+                and request.state.user != settings.home_only_user
+                and is_home(address, settings.home_networks_file)
+            ):
+                # 401 makes the browser ask again, so the main login can be typed.
+                return _ask_login("Nesta rede, apenas a conta principal pode usar.")
             return await call_next(request)
         # A first visit has no password yet: only a wrong one counts.
         if header:
@@ -110,11 +128,7 @@ async def basic_auth(request: Request, call_next):
             status_code=429,
             headers={"Retry-After": str(wait)},
         )
-    return PlainTextResponse(
-        "Login necessário.",
-        status_code=401,
-        headers={"WWW-Authenticate": 'Basic realm="conversor-mp3", charset="UTF-8"'},
-    )
+    return _ask_login("Login necessário.")
 
 
 def content_disposition(filename: str) -> str:

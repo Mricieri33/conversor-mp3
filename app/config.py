@@ -26,6 +26,8 @@ class Settings:
     rate_limit_per_hour: int
     on_render: bool
     trust_proxy: bool
+    home_only_user: str
+    home_networks_file: Path
     tmp_dir: Path
 
 
@@ -58,4 +60,6 @@ def load_settings() -> Settings:
         on_render=bool(os.getenv("RENDER")),
         trust_proxy=os.getenv("TRUST_PROXY", "").strip().lower() == "true",
         tmp_dir=BASE_DIR / "tmp",
+        home_only_user=os.getenv("HOME_ONLY_USER", "").strip(),
+        home_networks_file=Path(os.getenv("HOME_NETWORKS_FILE", "/tmp/home-networks")),
     )

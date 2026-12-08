@@ -50,6 +50,9 @@ start() {
   for _ in $(seq 60); do
     if curl -fs -m 2 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
       echo "No ar em http://127.0.0.1:$PORT (com senha)."
+      if [ -n "$(value HOME_ONLY_USER)" ]; then
+        ./scripts/rede-de-casa.sh || echo "AVISO: rede de casa não detectada ainda."
+      fi
       return
     fi
     read -r -t 1 <> <(:) || true

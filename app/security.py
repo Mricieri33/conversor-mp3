@@ -1,10 +1,37 @@
-"""Trava o login após muitas senhas erradas. Fica na memória do processo."""
+"""Regras de acesso: bloqueio após senhas erradas e restrição na rede de casa."""
 
+import ipaddress
 import math
 import time
+from pathlib import Path
 
 MAX_FAILURES = 8
 LOCK_SECONDS = 15 * 60
+
+
+def is_home(address: str, networks_file: Path) -> bool:
+    """Is this visitor on the home network?
+
+    A private address is this computer or its own network. The public addresses of
+    the home connection come from a file, because the provider may change them.
+    """
+    try:
+        visitor = ipaddress.ip_address(address)
+    except ValueError:
+        return False
+    if visitor.is_private or visitor.is_loopback:
+        return True
+    try:
+        lines = networks_file.read_text().split()
+    except OSError:
+        return False
+    for line in lines:
+        try:
+            if visitor in ipaddress.ip_network(line, strict=False):
+                return True
+        except ValueError:
+            continue
+    return False
 
 
 class LoginGuard:

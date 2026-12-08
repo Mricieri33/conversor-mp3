@@ -92,6 +92,7 @@ python -m app.converter 'URL-DO-VIDEO' mp3
 | `RATE_LIMIT_PER_CLIENT` | não | `5` | pedidos por login a cada 10 minutos |
 | `RATE_LIMIT_PER_HOUR` | não | `30` | pedidos por hora, somando todos |
 | `TRUST_PROXY` | não | `false` | `true` atrás de um túnel no seu computador |
+| `HOME_ONLY_USER` | não | | na rede de casa, só este login entra |
 | `PORT` | não | `10000` | porta do servidor no container; o Render define sozinho |
 
 Sem usuário e senha o servidor não inicia, salvo com `AUTH_DISABLED=true`.
@@ -163,6 +164,19 @@ Para definir ou trocar um login (1 é o seu, 2 é o de outra pessoa) e aplicar:
 ./scripts/usuario.sh 2
 ./scripts/rodar-protegido.sh
 ```
+
+### Só a conta principal na rede de casa
+
+Defina `HOME_ONLY_USER` no `.env` com o nome do seu login e rode:
+
+```bash
+./scripts/rodar-protegido.sh
+./scripts/rede-de-casa.sh instalar   # mantém o endereço da casa atualizado
+```
+
+O endereço público da casa vem do `tailscale netcheck` e é renovado a cada 2
+minutos. Logo após ligar o computador a restrição pode levar esse tempo para
+valer. Aparelhos conectados à sua rede Tailscale não contam como "casa".
 
 ### Início automático
 
