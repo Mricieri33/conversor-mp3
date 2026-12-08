@@ -64,26 +64,29 @@ app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 
 
-def _authorized(header: str) -> bool:
+def _authorized(header: str) -> str | None:
+    """Return the name of the login that matches, if any."""
     scheme, _, encoded = header.partition(" ")
     if scheme.lower() != "basic":
-        return False
+        return None
     try:
         username, _, password = base64.b64decode(encoded, validate=True).partition(b":")
     except (binascii.Error, ValueError):
-        return False
+        return None
     # Check every login, so the time spent does not reveal which name exists.
-    matches = [
-        secrets.compare_digest(username, name.encode()) & secrets.compare_digest(password, expected.encode())
-        for name, expected in settings.users
-    ]
-    return any(matches)
+    found = None
+    for name, expected in settings.users:
+        if secrets.compare_digest(username, name.encode()) & secrets.compare_digest(password, expected.encode()):
+            found = name
+    return found
 
 
 @app.middleware("http")
 async def basic_auth(request: Request, call_next):
     protected = not settings.auth_disabled and request.url.path not in PUBLIC_PATHS
-    if protected and not _authorized(request.headers.get("authorization", "")):
+    user = _authorized(request.headers.get("authorization", "")) if protected else None
+    request.state.user = user
+    if protected and user is None:
         return PlainTextResponse(
             "Login necessário.",
             status_code=401,
@@ -112,6 +115,13 @@ async def limit_body_size(request: Request, call_next):
         if not length.isdigit() or int(length) > MAX_BODY_BYTES:
             return PlainTextResponse("Requisição grande demais.", status_code=413)
     return await call_next(request)
+
+
+def client_key(request: Request) -> str:
+    """Who the request limit counts: the login, or the address on an open site."""
+    if request.state.user:
+        return f"login:{request.state.user}"
+    return client_address(request)
 
 
 def client_address(request: Request) -> str:
@@ -148,7 +158,7 @@ async def create_job(
     if hx_request != "true":
         return PlainTextResponse("Requisição não permitida.", status_code=403)
     try:
-        job = jobs.submit(url, audio_format, client_address(request))
+        job = jobs.submit(url, audio_format, client_key(request))
     except ConversionError as error:
         return _card(request, state="failed", error=str(error))
     _, position = jobs.get(job.id)
