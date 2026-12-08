@@ -52,14 +52,15 @@ Acrescente ao `docker run`:
 
 ## Desenvolvimento sem Docker
 
-Precisa de Python 3.12, FFmpeg e um runtime JavaScript (programa que executa
-JavaScript fora do navegador). O pacote `deno` abaixo instala um dentro do
-ambiente virtual (`.venv`, pasta com as bibliotecas só deste projeto).
+Precisa de Python 3.12 e FFmpeg. O Deno, runtime JavaScript (programa que
+executa JavaScript fora do navegador) exigido pelo YouTube, vem junto nas
+dependências, dentro do ambiente virtual (`.venv`, pasta com as bibliotecas só
+deste projeto).
 
 ```bash
 python3.12 -m venv .venv
 . .venv/bin/activate
-pip install -r requirements.txt deno==2.9.8
+pip install -r requirements.txt
 set -a; . ./.env; set +a
 uvicorn app.main:app --reload --port 8000
 ```
