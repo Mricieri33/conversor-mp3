@@ -41,15 +41,17 @@ def _auth_disabled() -> bool:
 
 
 def _users() -> tuple[tuple[str, str], ...]:
-    """APP_USERNAME/APP_PASSWORD, plus an optional second login with suffix _2."""
+    """APP_USERNAME/APP_PASSWORD, plus optional logins with suffixes _2 and _3."""
     users = []
-    for suffix in ("", "_2"):
+    for suffix in ("", "_2", "_3"):
         name = os.getenv(f"APP_USERNAME{suffix}", "")
         password = os.getenv(f"APP_PASSWORD{suffix}", "")
         if bool(name) != bool(password):
             raise RuntimeError(f"APP_USERNAME{suffix} and APP_PASSWORD{suffix} must be set together")
         if name:
             users.append((name, password))
+    if len({name for name, _ in users}) != len(users):
+        raise RuntimeError("Each login needs a different user name")
     return tuple(users)
 
 
