@@ -149,6 +149,9 @@ def convert(
             notify("convertendo", None)
 
     options = {
+        # YouTube needs a JavaScript runtime. The image ships QuickJS (less memory
+        # than Deno); Deno is still accepted for development outside Docker.
+        "js_runtimes": {"deno": {}, "quickjs": {}},
         "format": "bestaudio/best",
         "outtmpl": str(work_dir / "%(id)s.%(ext)s"),
         "noplaylist": True,
