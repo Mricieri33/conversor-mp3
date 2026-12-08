@@ -122,3 +122,20 @@ a { color: inherit; }
 .card.failed { border-color: var(--error); }
 
 progress { width: 100%; }
+
+.install {
+  margin-top: 1.5rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.install h2 { margin: 0; color: var(--text); font-size: 1rem; }
+
+.install p { margin: .5rem 0 0; }
+
+/* Already running as an installed app: no need to explain how to install it. */
+@media (display-mode: standalone) {
+  .install { display: none; }
+}
