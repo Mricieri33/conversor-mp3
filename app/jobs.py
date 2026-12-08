@@ -27,11 +27,21 @@ class QueueFull(ConversionError):
     message = "Fila cheia. Espere uma conversão terminar."
 
 
+class TooManyRequests(ConversionError):
+    message = "Muitos pedidos. Aguarde alguns minutos e tente novamente."
+
+
+# Limits that protect an open site from being flooded.
+CLIENT_WINDOW_SECONDS = 600
+MAX_ACTIVE_PER_CLIENT = 2
+
+
 @dataclass
 class Job:
     id: str
     url: str
     audio_format: str = "m4a"
+    client: str = ""
     state: str = "queued"  # queued, running, done or failed
     stage: str = "analisando o vídeo"
     percent: float | None = None
@@ -44,7 +54,19 @@ class Job:
 class JobManager:
     """Runs one conversion at a time in a background thread."""
 
-    def __init__(self, tmp_dir: Path, max_duration_minutes: int, ttl_minutes: int, max_queued: int = 10) -> None:
+    def __init__(
+        self,
+        tmp_dir: Path,
+        max_duration_minutes: int,
+        ttl_minutes: int,
+        max_queued: int = 10,
+        max_per_client: int = 5,
+        max_per_hour: int = 30,
+    ) -> None:
+        self.max_per_client = max_per_client
+        self.max_per_hour = max_per_hour
+        # (time, client) of each request accepted in the last hour.
+        self._recent: deque[tuple[float, str]] = deque()
         self.tmp_dir = tmp_dir
         self.max_duration_minutes = max_duration_minutes
         self.ttl_seconds = ttl_minutes * 60
@@ -67,14 +89,28 @@ class JobManager:
         with self._changed:
             self._changed.notify_all()
 
-    def submit(self, url: str, audio_format: str = "m4a") -> Job:
+    def _check_limits(self, client: str, now: float) -> None:
+        """Must be called while holding the lock."""
+        while self._recent and now - self._recent[0][0] >= 3600:
+            self._recent.popleft()
+        by_client = sum(1 for at, who in self._recent if who == client and now - at < CLIENT_WINDOW_SECONDS)
+        active = sum(1 for j in self._jobs.values() if j.client == client and j.state in ("queued", "running"))
+        if active >= MAX_ACTIVE_PER_CLIENT:
+            raise TooManyRequests("Você já tem duas conversões em andamento. Espere uma terminar.")
+        if by_client >= self.max_per_client or len(self._recent) >= self.max_per_hour:
+            raise TooManyRequests()
+
+    def submit(self, url: str, audio_format: str = "m4a", client: str = "") -> Job:
         url = validate_url(url)
         if audio_format not in FORMATS:
             raise ConversionError("Formato inválido.")
         with self._changed:
             if len(self._queue) >= self.max_queued:
                 raise QueueFull()
-            job = Job(id=uuid.uuid4().hex, url=url, audio_format=audio_format)
+            now = time.time()
+            self._check_limits(client, now)
+            self._recent.append((now, client))
+            job = Job(id=uuid.uuid4().hex, url=url, audio_format=audio_format, client=client)
             self._jobs[job.id] = job
             self._queue.append(job.id)
             self._changed.notify_all()

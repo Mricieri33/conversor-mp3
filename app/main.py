@@ -24,7 +24,15 @@ from app.jobs import JobManager
 APP_DIR = BASE_DIR / "app"
 templates = Jinja2Templates(directory=APP_DIR / "templates")
 settings = load_settings()
-jobs = JobManager(settings.tmp_dir, settings.max_duration_minutes, settings.file_ttl_minutes)
+jobs = JobManager(
+    settings.tmp_dir,
+    settings.max_duration_minutes,
+    settings.file_ttl_minutes,
+    max_per_client=settings.rate_limit_per_client,
+    max_per_hour=settings.rate_limit_per_hour,
+)
+# The form holds one address and one option; anything bigger is not from this page.
+MAX_BODY_BYTES = 10_000
 
 MEDIA_TYPES = {".m4a": "audio/mp4", ".mp3": "audio/mpeg"}
 INTERRUPTED = "Conversão interrompida, tente novamente."
@@ -84,6 +92,22 @@ def _card(request: Request, **context) -> HTMLResponse:
     return templates.TemplateResponse(request, "partials/status.html", context)
 
 
+@app.middleware("http")
+async def limit_body_size(request: Request, call_next):
+    if request.method == "POST":
+        length = request.headers.get("content-length", "")
+        if not length.isdigit() or int(length) > MAX_BODY_BYTES:
+            return PlainTextResponse("Requisição grande demais.", status_code=413)
+    return await call_next(request)
+
+
+def client_address(request: Request) -> str:
+    # On Render every connection comes from its proxy, which reports the visitor here.
+    # A visitor may forge this value, which is why there is also an hourly total.
+    forwarded = request.headers.get("x-forwarded-for", "") if settings.on_render else ""
+    return forwarded.split(",")[0].strip() or (request.client.host if request.client else "")
+
+
 @app.get("/health", response_class=PlainTextResponse)
 async def health() -> str:
     return "ok"
@@ -105,7 +129,7 @@ async def create_job(
     if hx_request != "true":
         return PlainTextResponse("Requisição não permitida.", status_code=403)
     try:
-        job = jobs.submit(url, audio_format)
+        job = jobs.submit(url, audio_format, client_address(request))
     except ConversionError as error:
         return _card(request, state="failed", error=str(error))
     _, position = jobs.get(job.id)

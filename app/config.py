@@ -23,6 +23,9 @@ class Settings:
     auth_disabled: bool
     max_duration_minutes: int
     file_ttl_minutes: int
+    rate_limit_per_client: int
+    rate_limit_per_hour: int
+    on_render: bool
     tmp_dir: Path
 
 
@@ -38,5 +41,8 @@ def load_settings() -> Settings:
         auth_disabled=_auth_disabled(),
         max_duration_minutes=_positive_int("MAX_DURATION_MINUTES", 10),
         file_ttl_minutes=_positive_int("FILE_TTL_MINUTES", 10),
+        rate_limit_per_client=_positive_int("RATE_LIMIT_PER_CLIENT", 5),
+        rate_limit_per_hour=_positive_int("RATE_LIMIT_PER_HOUR", 30),
+        on_render=bool(os.getenv("RENDER")),
         tmp_dir=BASE_DIR / "tmp",
     )
