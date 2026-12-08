@@ -144,7 +144,8 @@ offline.
 
 O app roda num container protegido, que escuta apenas em `127.0.0.1:8033`. O
 Funnel cria um endereço HTTPS público que leva só até ele. A senha é
-obrigatória e precisa ter 16 caracteres ou mais.
+obrigatória, com 6 caracteres ou mais. Como não há limite de tentativas de
+login, prefira 16 ou mais.
 
 ```bash
 ./scripts/rodar-protegido.sh                      # monta e inicia

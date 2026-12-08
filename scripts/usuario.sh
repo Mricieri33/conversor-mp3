@@ -35,14 +35,14 @@ fi
 
 read -r -p "Nome de usuário: " username
 [[ "$username" =~ ^[A-Za-z0-9._-]{3,32}$ ]] || fail "use de 3 a 32 letras, números, ponto, hífen ou _"
-read -r -s -p "Senha (16 ou mais; Enter para gerar uma): " password
+read -r -s -p "Senha (6 ou mais; Enter para gerar uma): " password
 echo
 if [ -z "$password" ]; then
   password="$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')"
   echo "Senha gerada: $password"
   echo "Guarde agora em um gerenciador de senhas."
 else
-  [ "${#password}" -ge 16 ] || fail "a senha precisa de 16 caracteres ou mais"
+  [ "${#password}" -ge 6 ] || fail "a senha precisa de 6 caracteres ou mais"
   # Characters that a .env file could change.
   [[ "$password" =~ ^[A-Za-z0-9._@%+=:,!?-]+$ ]] || fail "use letras, números e . _ @ % + = : , ! ? -"
   read -r -s -p "Repita a senha: " again
