@@ -103,6 +103,16 @@ def sanitize_filename(title: str, max_bytes: int = 180) -> str:
     return name or "audio"
 
 
+def song_name(title: str, artists: list[str] | None = None) -> str:
+    """Return "artist - song": the title up to the first parenthesis."""
+    name = title.split("(", 1)[0].strip(" -|") or title
+    artist = artists[0] if artists else ""
+    # Add the artist only when the title does not already carry one.
+    if artist and " - " not in name and artist.lower() not in name.lower():
+        name = f"{artist} - {name}"
+    return name
+
+
 def convert(
     url: str,
     work_dir: Path,
@@ -180,7 +190,7 @@ def convert(
         if not path.is_file():
             raise ConversionError()
         title = info.get("title") or "audio"
-        filename = f"{sanitize_filename(title)}.mp3"
+        filename = f"{sanitize_filename(song_name(title, info.get('artists')))}.mp3"
         path = path.rename(work_dir / filename)
         return Result(path=path, filename=filename, title=title)
     except BaseException:
