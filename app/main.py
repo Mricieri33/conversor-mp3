@@ -31,6 +31,16 @@ jobs = JobManager(
     max_per_client=settings.rate_limit_per_client,
     max_per_hour=settings.rate_limit_per_hour,
 )
+# Phones fetch these without the saved login when adding the app to the home screen.
+PUBLIC_PATHS = {
+    "/health",
+    "/static/manifest.json",
+    "/static/icons/icon.svg",
+    "/static/icons/icon-192.png",
+    "/static/icons/icon-512.png",
+    "/static/icons/apple-touch-icon.png",
+    "/static/icons/favicon-48.png",
+}
 # The form holds one address and one option; anything bigger is not from this page.
 MAX_BODY_BYTES = 10_000
 
@@ -69,7 +79,7 @@ def _authorized(header: str) -> bool:
 
 @app.middleware("http")
 async def basic_auth(request: Request, call_next):
-    protected = not settings.auth_disabled and request.url.path != "/health"
+    protected = not settings.auth_disabled and request.url.path not in PUBLIC_PATHS
     if protected and not _authorized(request.headers.get("authorization", "")):
         return PlainTextResponse(
             "Login necessário.",

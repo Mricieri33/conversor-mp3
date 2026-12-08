@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#16254d"/>
+      <stop offset="1" stop-color="#070b17"/>
+    </linearGradient>
+    <linearGradient id="neon" gradientUnits="userSpaceOnUse" x1="84" y1="84" x2="428" y2="428">
+      <stop offset="0" stop-color="#22e4ff"/>
+      <stop offset="1" stop-color="#7c6cff"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- conversion cycle -->
+  <g fill="none" stroke="url(#neon)" stroke-width="20" stroke-linecap="round">
+    <path d="M100.1 183.3 A172 172 0 0 1 411.9 183.3"/>
+    <path d="M411.9 328.7 A172 172 0 0 1 100.1 328.7"/>
+  </g>
+  <path fill="#8d7bff" d="M-6 -29 L34 0 L-6 29 Z" transform="translate(411.9 183.3) rotate(65)"/>
+  <path fill="#35d3ff" d="M-6 -29 L34 0 L-6 29 Z" transform="translate(100.1 328.7) rotate(245)"/>
+  <!-- sound bars -->
+  <g stroke="#22e4ff" stroke-width="12" stroke-linecap="round">
+    <path d="M98 244v24M124 228v56M388 228v56M414 244v24"/>
+  </g>
+  <!-- 33, drawn as paths so no font is needed -->
+  <g fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M10 22C26 -2 80 -2 80 36C80 61 61 73 36 73C64 73 84 88 84 113C84 154 26 158 6 128" transform="translate(160 183)"/>
+    <path d="M10 22C26 -2 80 -2 80 36C80 61 61 73 36 73C64 73 84 88 84 113C84 154 26 158 6 128" transform="translate(262 183)"/>
+  </g>
+</svg>

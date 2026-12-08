@@ -5,15 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="htmx-config" content='{"allowEval": false, "includeIndicatorStyles": false}'>
-  <title>Conversor de áudio</title>
-  <link rel="icon" href="data:,">
+  <title>Conversor 33</title>
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="icon" href="/static/icons/favicon-48.png" sizes="48x48">
+  <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#0b1224">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Conversor 33">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/htmx.min.js" defer></script>
   <script src="/static/clipboard.js" defer></script>
 </head>
 <body>
   <main>
-    <h1>Conversor de áudio</h1>
+    <h1><img src="/static/icons/icon.svg" alt="" width="40" height="40">Conversor 33</h1>
     <form hx-post="/converter" hx-target="#tarefas" hx-swap="afterbegin" hx-disabled-elt="find button[type=submit]">
       <label for="url">Endereço do vídeo</label>
       <div class="field">

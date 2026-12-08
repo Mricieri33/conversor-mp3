@@ -107,6 +107,16 @@ mantenha o login ligado.
 
 `GET /health` responde `ok` sem login.
 
+## Instalar como aplicativo
+
+Abra o site pelo endereço HTTPS e:
+
+- **Android (Chrome):** menu ⋮ → **Adicionar à tela inicial** ou **Instalar app**.
+- **iPhone (Safari):** Compartilhar → **Adicionar à Tela de Início**.
+
+O ícone aparece como "Conversor 33". O app precisa de internet; nada funciona
+offline.
+
 ## Mensagens de erro
 
 | Mensagem | O que fazer |
