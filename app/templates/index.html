@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="htmx-config" content='{"allowEval": false, "includeIndicatorStyles": false}'>
-  <title>Conversor MP3</title>
+  <title>Conversor de áudio</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/htmx.min.js" defer></script>
@@ -13,7 +13,7 @@
 </head>
 <body>
   <main>
-    <h1>Conversor MP3</h1>
+    <h1>Conversor de áudio</h1>
     <form hx-post="/converter" hx-target="#tarefas" hx-swap="afterbegin" hx-disabled-elt="find button[type=submit]">
       <label for="url">Endereço do vídeo</label>
       <div class="field">
@@ -21,8 +21,19 @@
                spellcheck="false" placeholder="https://..." required>
         <button id="colar" type="button" class="secondary">Colar</button>
       </div>
+      <fieldset>
+        <legend>Formato</legend>
+        <label class="choice">
+          <input type="radio" name="audio_format" value="m4a" checked>
+          <span><strong>Rápido (M4A)</strong><br><small>Áudio original, cerca de 1 a 2 minutos.</small></span>
+        </label>
+        <label class="choice">
+          <input type="radio" name="audio_format" value="mp3">
+          <span><strong>MP3 320</strong><br><small>Para aparelhos que só tocam MP3. Leva vários minutos.</small></span>
+        </label>
+      </fieldset>
       <button type="submit">Converter</button>
-      <p class="hint">Um vídeo por vez, até {{ max_minutes }} minutos. A conversão pode levar alguns minutos.</p>
+      <p class="hint">Um vídeo por vez, até {{ max_minutes }} minutos. O tempo depende do tamanho do vídeo.</p>
     </form>
     <p id="aviso" class="notice" role="status" hidden></p>
     <section id="tarefas" aria-live="polite"></section>

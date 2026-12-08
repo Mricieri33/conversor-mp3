@@ -3,7 +3,9 @@
 Conversor de vídeo para MP3, web e de uso privado. Cole o endereço de um vídeo,
 o servidor converte e o arquivo vai para a pasta Downloads do seu aparelho.
 
-- MP3 a 320 kbps, com capa, título e artista.
+- Dois formatos, ambos com capa, título e artista:
+  - **Rápido (M4A):** o áudio original (AAC, cerca de 128 kbps), sem recodificar.
+  - **MP3 320:** recodificado a 320 kbps; bem mais lento.
 - Nome do arquivo: cantor e música (o título até o primeiro parêntese).
 - Uma conversão por vez; as demais esperam na fila (até 10).
 - Nada fica guardado: o arquivo é apagado após o download, ou em 10 minutos.
@@ -68,7 +70,8 @@ uvicorn app.main:app --reload --port 8000
 Converter pelo terminal, sem o site:
 
 ```bash
-python -m app.converter 'URL-DO-VIDEO'
+python -m app.converter 'URL-DO-VIDEO'        # M4A
+python -m app.converter 'URL-DO-VIDEO' mp3
 ```
 
 ## Variáveis de ambiente
@@ -87,8 +90,8 @@ Sem usuário e senha o servidor não inicia.
 
 1. Abra o site e faça login.
 2. Cole o endereço de um vídeo (botão **Colar** ou manualmente).
-3. Toque em **Converter** e acompanhe o andamento.
-4. Toque em **Baixar MP3**. No Android o arquivo vai para Downloads; no iPhone,
+3. Escolha o formato, toque em **Converter** e acompanhe o andamento.
+4. Toque em **Baixar**. No Android o arquivo vai para Downloads; no iPhone,
    app Arquivos, pasta Downloads.
 
 `GET /health` responde `ok` sem login.
@@ -107,7 +110,8 @@ Sem usuário e senha o servidor não inicia.
 
 - **Bloqueio do provedor.** O YouTube pode recusar pedidos ("confirm you're not
   a bot"), e isso é mais comum em servidores de nuvem.
-- **Velocidade.** Com 0,1 CPU, uma música de 5 minutos levou de 2 a 5 minutos.
+- **Velocidade.** Com 0,1 CPU, numa música de 5 minutos: M4A em pouco mais de
+  1 minuto; MP3 em vários minutos.
 - **Memória.** Nos testes, o limite de 512 MB foi suficiente, com pouca folga.
   Vídeos perto de 10 minutos não foram medidos.
 - **Atualização.** Quando o YouTube muda, atualize a versão do `yt-dlp` em
@@ -129,5 +133,5 @@ app/static/        CSS, JavaScript e HTMX 2.0.11
 - Branch única: `main`. O Render faz deploy automático a partir dela.
 - Mensagens no padrão Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`.
 - Antes de cada commit, confira `git status` e `git diff --stat`.
-- Nunca versione `.env`, `tmp/`, `.venv/`, `__pycache__/` nem arquivos `.mp3`.
+- Nunca versione `.env`, `tmp/`, `.venv/`, `__pycache__/` nem arquivos de áudio.
 - Não use `git push --force` nem reescreva o histórico.

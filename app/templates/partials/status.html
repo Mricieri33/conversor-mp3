@@ -1,6 +1,6 @@
 {% if state in ("queued", "running") %}
 <article class="card" hx-get="/status/{{ job.id }}" hx-trigger="every 2s" hx-swap="outerHTML">
-  <p class="url">{{ job.url }}</p>
+  <p class="url">{{ job.audio_format|upper }} · {{ job.url }}</p>
   {% if state == "queued" %}
     <p>Na fila, posição {{ position }}.</p>
     <progress aria-label="Aguardando"></progress>
@@ -16,7 +16,7 @@
 {% elif state == "done" %}
 <article class="card done">
   <p class="name">{{ job.result.filename }}</p>
-  <a class="button" href="/baixar/{{ job.id }}" download="{{ job.result.filename }}">Baixar MP3</a>
+  <a class="button" href="/baixar/{{ job.id }}" download="{{ job.result.filename }}">Baixar {{ job.audio_format|upper }}</a>
   <p class="hint">O arquivo é apagado do servidor depois do download.</p>
 </article>
 {% else %}

@@ -13,7 +13,7 @@ from collections import deque
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from app.converter import ConversionError, Result, convert, validate_url
+from app.converter import FORMATS, ConversionError, Result, convert, validate_url
 
 log = logging.getLogger("uvicorn.error")
 
@@ -29,6 +29,7 @@ class QueueFull(ConversionError):
 class Job:
     id: str
     url: str
+    audio_format: str = "m4a"
     state: str = "queued"  # queued, running, done or failed
     stage: str = "analisando o vídeo"
     percent: float | None = None
@@ -64,12 +65,14 @@ class JobManager:
         with self._changed:
             self._changed.notify_all()
 
-    def submit(self, url: str) -> Job:
+    def submit(self, url: str, audio_format: str = "m4a") -> Job:
         url = validate_url(url)
+        if audio_format not in FORMATS:
+            raise ConversionError("Formato inválido.")
         with self._changed:
             if len(self._queue) >= self.max_queued:
                 raise QueueFull()
-            job = Job(id=uuid.uuid4().hex, url=url)
+            job = Job(id=uuid.uuid4().hex, url=url, audio_format=audio_format)
             self._jobs[job.id] = job
             self._queue.append(job.id)
             self._changed.notify_all()
@@ -134,7 +137,9 @@ class JobManager:
 
         result, error = None, ""
         try:
-            result = convert(job.url, self.tmp_dir / job.id, self.max_duration_minutes, on_progress)
+            result = convert(
+                job.url, self.tmp_dir / job.id, self.max_duration_minutes, on_progress, job.audio_format
+            )
         except ConversionError as exc:
             error = str(exc)
         except Exception:

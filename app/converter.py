@@ -1,6 +1,6 @@
 """Lógica do yt-dlp, sem código web.
 
-Teste pelo terminal: python -m app.converter URL
+Teste pelo terminal: python -m app.converter URL [m4a|mp3]
 """
 
 import re
@@ -43,6 +43,20 @@ class VideoTooLong(ConversionError):
 
 class ProviderBlocked(ConversionError):
     message = "O provedor bloqueou o acesso do servidor. Tente mais tarde."
+
+
+# "m4a" keeps the original AAC audio (fast); "mp3" re-encodes at 320 kbps (slow).
+FORMATS = ("m4a", "mp3")
+
+
+def _format_options(audio_format: str) -> tuple[str, dict, dict]:
+    """Return the source selector, the extract step and the extra FFmpeg arguments."""
+    if audio_format == "mp3":
+        extract = {"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "320"}
+        # LAME effort level 7: noticeably faster on a weak CPU, same bitrate.
+        return "bestaudio/best", extract, {"extractaudio": ["-compression_level", "7"]}
+    extract = {"key": "FFmpegExtractAudio", "preferredcodec": "m4a"}
+    return "bestaudio[ext=m4a]/bestaudio/best", extract, {}
 
 
 @dataclass(frozen=True)
@@ -118,12 +132,16 @@ def convert(
     work_dir: Path,
     max_duration_minutes: int,
     on_progress: ProgressCallback | None = None,
+    audio_format: str = "m4a",
 ) -> Result:
-    """Download one video and turn it into an MP3 inside work_dir.
+    """Download one video and save its audio, as M4A or MP3, inside work_dir.
 
     work_dir must not exist yet. It is removed if the conversion fails.
     """
     url = validate_url(url)
+    if audio_format not in FORMATS:
+        raise ConversionError("Formato inválido.")
+    selector, extract, extra_args = _format_options(audio_format)
     notify = on_progress or (lambda stage, percent: None)
     rejection: list[ConversionError] = []
 
@@ -149,7 +167,8 @@ def convert(
             notify("convertendo", None)
 
     options = {
-        "format": "bestaudio/best",
+        "format": selector,
+        "postprocessor_args": extra_args,
         "outtmpl": str(work_dir / "%(id)s.%(ext)s"),
         "noplaylist": True,
         # A URL that is only a playlist is listed, never downloaded, then rejected.
@@ -161,7 +180,7 @@ def convert(
         "writethumbnail": True,
         "postprocessors": [
             {"key": "FFmpegThumbnailsConvertor", "format": "jpg", "when": "before_dl"},
-            {"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "320"},
+            extract,
             {"key": "FFmpegMetadata", "add_metadata": True, "add_chapters": False},
             {"key": "EmbedThumbnail"},
         ],
@@ -186,11 +205,11 @@ def convert(
         if not info or info.get("_type") in ("playlist", "multi_video"):
             raise InvalidURL()
 
-        path = work_dir / f"{info['id']}.mp3"
+        path = work_dir / f"{info['id']}.{audio_format}"
         if not path.is_file():
             raise ConversionError()
         title = info.get("title") or "audio"
-        filename = f"{sanitize_filename(song_name(title, info.get('artists')))}.mp3"
+        filename = f"{sanitize_filename(song_name(title, info.get('artists')))}.{audio_format}"
         path = path.rename(work_dir / filename)
         return Result(path=path, filename=filename, title=title)
     except BaseException:
@@ -201,8 +220,8 @@ def convert(
 def main() -> int:
     from app.config import load_settings
 
-    if len(sys.argv) != 2:
-        print("uso: python -m app.converter URL", file=sys.stderr)
+    if len(sys.argv) not in (2, 3):
+        print("uso: python -m app.converter URL [m4a|mp3]", file=sys.stderr)
         return 2
     settings = load_settings()
     last_stage = [""]
@@ -213,7 +232,7 @@ def main() -> int:
             print(f"{stage}...", flush=True)
 
     try:
-        result = convert(sys.argv[1], settings.tmp_dir / uuid.uuid4().hex, settings.max_duration_minutes, show)
+        result = convert(sys.argv[1], settings.tmp_dir / uuid.uuid4().hex, settings.max_duration_minutes, show, *sys.argv[2:])
     except ConversionError as error:
         print(f"erro ({type(error).__name__}): {error}", file=sys.stderr)
         return 1

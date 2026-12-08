@@ -6,6 +6,7 @@ import secrets
 import time
 import unicodedata
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated
 from urllib.parse import quote
 
@@ -24,6 +25,7 @@ templates = Jinja2Templates(directory=APP_DIR / "templates")
 settings = load_settings()
 jobs = JobManager(settings.tmp_dir, settings.max_duration_minutes, settings.file_ttl_minutes)
 
+MEDIA_TYPES = {".m4a": "audio/mp4", ".mp3": "audio/mpeg"}
 INTERRUPTED = "Conversão interrompida, tente novamente."
 
 
@@ -69,8 +71,8 @@ def content_disposition(filename: str) -> str:
     """ASCII filename for old clients, then the exact UTF-8 name in filename*."""
     ascii_name = unicodedata.normalize("NFKD", filename).encode("ascii", "ignore").decode()
     ascii_name = ascii_name.replace('"', "").replace("\\", "").strip()
-    if ascii_name in ("", ".mp3"):
-        ascii_name = "audio.mp3"
+    if not ascii_name or ascii_name.startswith("."):
+        ascii_name = "audio" + Path(filename).suffix
     return f"attachment; filename=\"{ascii_name}\"; filename*=utf-8''{quote(filename, safe='')}"
 
 
@@ -92,13 +94,14 @@ async def index(request: Request):
 async def create_job(
     request: Request,
     url: Annotated[str, Form()] = "",
+    audio_format: Annotated[str, Form()] = "m4a",
     hx_request: Annotated[str | None, Header()] = None,
 ):
     # Another site cannot set this header, so it cannot submit with the saved login.
     if hx_request != "true":
         return PlainTextResponse("Requisição não permitida.", status_code=403)
     try:
-        job = jobs.submit(url)
+        job = jobs.submit(url, audio_format)
     except ConversionError as error:
         return _card(request, state="failed", error=str(error))
     _, position = jobs.get(job.id)
@@ -125,7 +128,7 @@ async def download(request: Request, job_id: str):
     request.scope["headers"] = [(k, v) for k, v in request.scope["headers"] if k not in (b"range", b"if-range")]
     return FileResponse(
         job.result.path,
-        media_type="audio/mpeg",
+        media_type=MEDIA_TYPES[job.result.path.suffix],
         headers={"Content-Disposition": content_disposition(job.result.filename), "Cache-Control": "no-store"},
         background=BackgroundTask(jobs.remove, job_id),
     )
