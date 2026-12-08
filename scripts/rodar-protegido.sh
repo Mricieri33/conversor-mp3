@@ -25,6 +25,12 @@ start() {
     [ "${#password}" -ge 6 ] || fail "APP_PASSWORD_2 precisa de 6 caracteres ou mais"
   fi
 
+  # Key that signs the login cookies: kept so that a restart does not log people out.
+  if [ -z "$(value SESSION_SECRET)" ]; then
+    sed -i '/^SESSION_SECRET=/d' .env
+    printf '\nSESSION_SECRET=%s\n' "$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')" >>.env
+  fi
+
   docker network inspect "$NETWORK" >/dev/null 2>&1 ||
     docker network create --subnet "$SUBNET" \
       --opt com.docker.network.bridge.name="$BRIDGE" "$NETWORK" >/dev/null
@@ -50,6 +56,9 @@ start() {
   for _ in $(seq 60); do
     if curl -fs -m 2 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
       echo "No ar em http://127.0.0.1:$PORT (com senha)."
+      if [ -n "$(value HOME_ONLY_USER)" ]; then
+        ./scripts/rede-de-casa.sh || echo "AVISO: rede de casa não detectada ainda."
+      fi
       return
     fi
     read -r -t 1 <> <(:) || true

@@ -8,13 +8,13 @@ o servidor converte e o arquivo vai para a pasta Downloads do seu aparelho.
   - **MP3 320:** recodificado a 320 kbps; bem mais lento.
 - Nome do arquivo: cantor e música (o título até o primeiro parêntese).
 - Uma conversão por vez; as demais esperam na fila (até 10).
-- Após 8 senhas erradas em 15 minutos, o endereço fica bloqueado por 15 minutos.
-  Reiniciar o container libera.
+- Após 8 senhas erradas em 15 minutos, novos logins daquele endereço ficam
+  bloqueados por 15 minutos. Reiniciar o container libera.
 - Limite de pedidos: 2 em andamento e 5 a cada 10 minutos por login (ou por
   endereço, com o login desligado), e 30 por hora no total. Reiniciar o servidor zera a contagem.
 - Nada fica guardado: o arquivo é apagado após o download, ou em 10 minutos.
-- Login (HTTP Basic Auth, usuário e senha pedidos pelo navegador), ligado por
-  padrão e desligável com `AUTH_DISABLED=true`.
+- Tela de login com botão **Sair**, ligada por padrão e desligável com
+  `AUTH_DISABLED=true`. A sessão dura 30 dias.
 
 Use apenas com conteúdo que você tem o direito de baixar.
 
@@ -48,6 +48,7 @@ Troque `127.0.0.1` pelo endereço do computador na rede Wi-Fi (veja com
 `hostname -I`) e abra `http://ESSE-ENDERECO:8000` no celular. Faça isso só em
 rede de confiança: sem HTTPS, a senha trafega sem criptografia. O botão Colar
 não funciona nesse modo; cole o endereço manualmente.
+Para o login funcionar assim, acrescente `COOKIE_SECURE=false` ao `.env`.
 
 ### Simular o plano Free do Render
 
@@ -86,12 +87,16 @@ python -m app.converter 'URL-DO-VIDEO' mp3
 | `APP_USERNAME` | sim, com login | | usuário do login |
 | `APP_PASSWORD` | sim, com login | | senha do login; use uma longa |
 | `APP_USERNAME_2`, `APP_PASSWORD_2` | não | | segundo login, para outra pessoa |
+| `SESSION_SECRET` | não | aleatória | assina o cookie de login; o script de execução cria |
+| `SESSION_DAYS` | não | `30` | validade do login |
+| `COOKIE_SECURE` | não | `true` | `false` só para login por HTTP em outro aparelho |
 | `AUTH_DISABLED` | não | `false` | `true` dispensa o login e deixa o site aberto |
 | `MAX_DURATION_MINUTES` | não | `10` | duração máxima do vídeo |
 | `FILE_TTL_MINUTES` | não | `10` | prazo para apagar arquivo não baixado |
 | `RATE_LIMIT_PER_CLIENT` | não | `5` | pedidos por login a cada 10 minutos |
 | `RATE_LIMIT_PER_HOUR` | não | `30` | pedidos por hora, somando todos |
 | `TRUST_PROXY` | não | `false` | `true` atrás de um túnel no seu computador |
+| `HOME_ONLY_USER` | não | | na rede de casa, só este login entra |
 | `PORT` | não | `10000` | porta do servidor no container; o Render define sozinho |
 
 Sem usuário e senha o servidor não inicia, salvo com `AUTH_DISABLED=true`.
@@ -163,6 +168,19 @@ Para definir ou trocar um login (1 é o seu, 2 é o de outra pessoa) e aplicar:
 ./scripts/usuario.sh 2
 ./scripts/rodar-protegido.sh
 ```
+
+### Só a conta principal na rede de casa
+
+Defina `HOME_ONLY_USER` no `.env` com o nome do seu login e rode:
+
+```bash
+./scripts/rodar-protegido.sh
+./scripts/rede-de-casa.sh instalar   # mantém o endereço da casa atualizado
+```
+
+O endereço público da casa vem do `tailscale netcheck` e é renovado a cada 2
+minutos. Logo após ligar o computador a restrição pode levar esse tempo para
+valer. Aparelhos conectados à sua rede Tailscale não contam como "casa".
 
 ### Início automático
 

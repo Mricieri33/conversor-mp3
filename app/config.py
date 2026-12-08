@@ -1,6 +1,7 @@
 """Configurações via variáveis de ambiente."""
 
 import os
+import secrets
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -26,6 +27,11 @@ class Settings:
     rate_limit_per_hour: int
     on_render: bool
     trust_proxy: bool
+    home_only_user: str
+    home_networks_file: Path
+    session_secret: bytes
+    session_days: int
+    cookie_secure: bool
     tmp_dir: Path
 
 
@@ -47,6 +53,16 @@ def _users() -> tuple[tuple[str, str], ...]:
     return tuple(users)
 
 
+def _session_secret() -> bytes:
+    """The key that signs the login cookies. Without it, a restart logs everyone out."""
+    value = os.getenv("SESSION_SECRET", "").strip()
+    if not value:
+        return secrets.token_bytes(32)
+    if len(value) < 32:
+        raise RuntimeError("SESSION_SECRET must have at least 32 characters")
+    return value.encode()
+
+
 def load_settings() -> Settings:
     return Settings(
         users=_users(),
@@ -58,4 +74,10 @@ def load_settings() -> Settings:
         on_render=bool(os.getenv("RENDER")),
         trust_proxy=os.getenv("TRUST_PROXY", "").strip().lower() == "true",
         tmp_dir=BASE_DIR / "tmp",
+        session_secret=_session_secret(),
+        session_days=_positive_int("SESSION_DAYS", 30),
+        # The cookie only travels over HTTPS (localhost counts as safe).
+        cookie_secure=os.getenv("COOKIE_SECURE", "").strip().lower() != "false",
+        home_only_user=os.getenv("HOME_ONLY_USER", "").strip(),
+        home_networks_file=Path(os.getenv("HOME_NETWORKS_FILE", "/tmp/home-networks")),
     )
