@@ -34,7 +34,7 @@ INTERRUPTED = "Conversão interrompida, tente novamente."
 async def lifespan(app: FastAPI):
     # Never run open to the world because a variable was forgotten.
     if settings.auth_disabled:
-        logging.getLogger("uvicorn.error").warning("AUTH_DISABLED: anyone on this network can use the app")
+        logging.getLogger("uvicorn.error").warning("AUTH_DISABLED: anyone who can reach this server can use the app")
     elif not settings.username or not settings.password:
         raise RuntimeError("APP_USERNAME and APP_PASSWORD must be set")
     jobs.start()

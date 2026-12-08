@@ -9,8 +9,8 @@ o servidor converte e o arquivo vai para a pasta Downloads do seu aparelho.
 - Nome do arquivo: cantor e música (o título até o primeiro parêntese).
 - Uma conversão por vez; as demais esperam na fila (até 10).
 - Nada fica guardado: o arquivo é apagado após o download, ou em 10 minutos.
-- Login (HTTP Basic Auth, usuário e senha pedidos pelo navegador), obrigatório no
-  Render e opcional na rede de casa.
+- Login (HTTP Basic Auth, usuário e senha pedidos pelo navegador), ligado por
+  padrão e desligável com `AUTH_DISABLED=true`.
 
 Use apenas com conteúdo que você tem o direito de baixar.
 
@@ -81,15 +81,17 @@ python -m app.converter 'URL-DO-VIDEO' mp3
 |---|---|---|---|
 | `APP_USERNAME` | sim, com login | | usuário do login |
 | `APP_PASSWORD` | sim, com login | | senha do login; use uma longa |
-| `AUTH_DISABLED` | não | `false` | `true` dispensa o login em casa; ignorada no Render |
+| `AUTH_DISABLED` | não | `false` | `true` dispensa o login e deixa o site aberto |
 | `MAX_DURATION_MINUTES` | não | `10` | duração máxima do vídeo |
 | `FILE_TTL_MINUTES` | não | `10` | prazo para apagar arquivo não baixado |
 | `PORT` | não | `10000` | porta do servidor no container; o Render define sozinho |
 
 Sem usuário e senha o servidor não inicia, salvo com `AUTH_DISABLED=true`.
 
-Com o login desligado, qualquer pessoa na mesma rede pode usar o app. Nunca
-use essa opção em rede pública nem exponha a porta para a internet.
+Com o login desligado, qualquer pessoa que alcance o servidor pode usar o app.
+No Render isso significa a internet inteira: ela pode ocupar a fila, gastar as
+horas gratuitas do mês e aumentar o risco de bloqueio pelo provedor. Em casa,
+mantenha o login ligado.
 
 ## Uso
 

@@ -27,9 +27,7 @@ class Settings:
 
 
 def _auth_disabled() -> bool:
-    # Render always sets RENDER=true: the public site can never run without login.
-    if os.getenv("RENDER"):
-        return False
+    # The login is on unless it is turned off on purpose.
     return os.getenv("AUTH_DISABLED", "").strip().lower() == "true"
 
 
