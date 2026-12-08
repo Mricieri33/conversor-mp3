@@ -180,7 +180,9 @@ def convert(
         if not path.is_file():
             raise ConversionError()
         title = info.get("title") or "audio"
-        return Result(path=path, filename=f"{sanitize_filename(title)}.mp3", title=title)
+        filename = f"{sanitize_filename(title)}.mp3"
+        path = path.rename(work_dir / filename)
+        return Result(path=path, filename=filename, title=title)
     except BaseException:
         shutil.rmtree(work_dir, ignore_errors=True)
         raise
