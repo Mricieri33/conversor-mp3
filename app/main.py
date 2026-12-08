@@ -2,6 +2,7 @@
 
 import base64
 import binascii
+import logging
 import secrets
 import time
 import unicodedata
@@ -32,7 +33,9 @@ INTERRUPTED = "Conversão interrompida, tente novamente."
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Never run open to the world because a variable was forgotten.
-    if not settings.username or not settings.password:
+    if settings.auth_disabled:
+        logging.getLogger("uvicorn.error").warning("AUTH_DISABLED: anyone on this network can use the app")
+    elif not settings.username or not settings.password:
         raise RuntimeError("APP_USERNAME and APP_PASSWORD must be set")
     jobs.start()
     yield
@@ -58,7 +61,8 @@ def _authorized(header: str) -> bool:
 
 @app.middleware("http")
 async def basic_auth(request: Request, call_next):
-    if request.url.path != "/health" and not _authorized(request.headers.get("authorization", "")):
+    protected = not settings.auth_disabled and request.url.path != "/health"
+    if protected and not _authorized(request.headers.get("authorization", "")):
         return PlainTextResponse(
             "Login necessário.",
             status_code=401,
