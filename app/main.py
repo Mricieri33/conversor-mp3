@@ -1,11 +1,131 @@
 """Rotas FastAPI."""
 
-from fastapi import FastAPI
-from fastapi.responses import PlainTextResponse
+import base64
+import binascii
+import secrets
+import time
+import unicodedata
+from contextlib import asynccontextmanager
+from typing import Annotated
+from urllib.parse import quote
 
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+from fastapi import FastAPI, Form, Header, Request
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from starlette.background import BackgroundTask
+
+from app.config import BASE_DIR, load_settings
+from app.converter import ConversionError
+from app.jobs import JobManager
+
+APP_DIR = BASE_DIR / "app"
+templates = Jinja2Templates(directory=APP_DIR / "templates")
+settings = load_settings()
+jobs = JobManager(settings.tmp_dir, settings.max_duration_minutes, settings.file_ttl_minutes)
+
+INTERRUPTED = "Conversão interrompida, tente novamente."
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Never run open to the world because a variable was forgotten.
+    if not settings.username or not settings.password:
+        raise RuntimeError("APP_USERNAME and APP_PASSWORD must be set")
+    jobs.start()
+    yield
+    jobs.stop()
+
+
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
+
+
+def _authorized(header: str) -> bool:
+    scheme, _, encoded = header.partition(" ")
+    if scheme.lower() != "basic":
+        return False
+    try:
+        username, _, password = base64.b64decode(encoded, validate=True).partition(b":")
+    except (binascii.Error, ValueError):
+        return False
+    user_ok = secrets.compare_digest(username, settings.username.encode())
+    password_ok = secrets.compare_digest(password, settings.password.encode())
+    return user_ok and password_ok
+
+
+@app.middleware("http")
+async def basic_auth(request: Request, call_next):
+    if request.url.path != "/health" and not _authorized(request.headers.get("authorization", "")):
+        return PlainTextResponse(
+            "Login necessário.",
+            status_code=401,
+            headers={"WWW-Authenticate": 'Basic realm="conversor-mp3", charset="UTF-8"'},
+        )
+    return await call_next(request)
+
+
+def content_disposition(filename: str) -> str:
+    """ASCII filename for old clients, then the exact UTF-8 name in filename*."""
+    ascii_name = unicodedata.normalize("NFKD", filename).encode("ascii", "ignore").decode()
+    ascii_name = ascii_name.replace('"', "").replace("\\", "").strip()
+    if ascii_name in ("", ".mp3"):
+        ascii_name = "audio.mp3"
+    return f"attachment; filename=\"{ascii_name}\"; filename*=utf-8''{quote(filename, safe='')}"
+
+
+def _card(request: Request, **context) -> HTMLResponse:
+    return templates.TemplateResponse(request, "partials/status.html", context)
 
 
 @app.get("/health", response_class=PlainTextResponse)
 async def health() -> str:
     return "ok"
+
+
+@app.get("/", response_class=HTMLResponse)
+async def index(request: Request):
+    return templates.TemplateResponse(request, "index.html", {"max_minutes": settings.max_duration_minutes})
+
+
+@app.post("/converter", response_class=HTMLResponse)
+async def create_job(
+    request: Request,
+    url: Annotated[str, Form()] = "",
+    hx_request: Annotated[str | None, Header()] = None,
+):
+    # Another site cannot set this header, so it cannot submit with the saved login.
+    if hx_request != "true":
+        return PlainTextResponse("Requisição não permitida.", status_code=403)
+    try:
+        job = jobs.submit(url)
+    except ConversionError as error:
+        return _card(request, state="failed", error=str(error))
+    _, position = jobs.get(job.id)
+    response = _card(request, state=job.state, job=job, position=position)
+    response.headers["X-Job-Id"] = job.id
+    return response
+
+
+@app.get("/status/{job_id}", response_class=HTMLResponse)
+async def status(request: Request, job_id: str):
+    job, position = jobs.get(job_id)
+    if job is None:
+        return _card(request, state="failed", error=INTERRUPTED)
+    elapsed = int(time.time() - job.started_at) if job.started_at else 0
+    return _card(request, state=job.state, job=job, position=position, error=job.error, elapsed=elapsed)
+
+
+@app.get("/baixar/{job_id}")
+async def download(request: Request, job_id: str):
+    job, _ = jobs.get(job_id)
+    if job is None or job.result is None or not job.result.path.is_file():
+        return templates.TemplateResponse(request, "unavailable.html", status_code=404)
+    # The file is deleted after sending, so it must always be sent whole.
+    request.scope["headers"] = [(k, v) for k, v in request.scope["headers"] if k not in (b"range", b"if-range")]
+    return FileResponse(
+        job.result.path,
+        media_type="audio/mpeg",
+        headers={"Content-Disposition": content_disposition(job.result.filename), "Cache-Control": "no-store"},
+        background=BackgroundTask(jobs.remove, job_id),
+    )

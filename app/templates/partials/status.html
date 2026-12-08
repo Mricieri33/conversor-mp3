@@ -1,0 +1,27 @@
+{% if state in ("queued", "running") %}
+<article class="card" hx-get="/status/{{ job.id }}" hx-trigger="every 2s" hx-swap="outerHTML">
+  <p class="url">{{ job.url }}</p>
+  {% if state == "queued" %}
+    <p>Na fila, posição {{ position }}.</p>
+    <progress aria-label="Aguardando"></progress>
+  {% else %}
+    <p>{{ job.stage|capitalize }}{% if job.percent is not none and job.stage == "baixando" %}: {{ job.percent|int }}%{% endif %}{% if elapsed %} · {{ elapsed }} s{% endif %}</p>
+    {% if job.percent is not none and job.stage == "baixando" %}
+      <progress max="100" value="{{ job.percent|int }}" aria-label="Progresso do download"></progress>
+    {% else %}
+      <progress aria-label="Trabalhando"></progress>
+    {% endif %}
+  {% endif %}
+</article>
+{% elif state == "done" %}
+<article class="card done">
+  <p class="name">{{ job.result.filename }}</p>
+  <a class="button" href="/baixar/{{ job.id }}" download="{{ job.result.filename }}">Baixar MP3</a>
+  <p class="hint">O arquivo é apagado do servidor depois do download.</p>
+</article>
+{% else %}
+<article class="card failed" role="alert">
+  {% if job %}<p class="url">{{ job.url }}</p>{% endif %}
+  <p>{{ error }}</p>
+</article>
+{% endif %}
