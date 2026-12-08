@@ -1,5 +1,132 @@
 # conversor-mp3
 
-Conversor de vídeo para MP3, web e de uso privado.
+Conversor de vídeo para MP3, web e de uso privado. Cole o endereço de um vídeo,
+o servidor converte e o arquivo vai para a pasta Downloads do seu aparelho.
 
-Em construção. Instalação, variáveis de ambiente e uso serão documentados aqui.
+- MP3 a 320 kbps, com capa, título e artista.
+- Nome do arquivo: cantor e música (o título até o primeiro parêntese).
+- Uma conversão por vez; as demais esperam na fila (até 10).
+- Nada fica guardado: o arquivo é apagado após o download, ou em 10 minutos.
+- Login obrigatório (HTTP Basic Auth, usuário e senha pedidos pelo navegador).
+
+Use apenas com conteúdo que você tem o direito de baixar.
+
+## Requisitos
+
+- Git
+- Docker (roda o app em um container, um ambiente isolado)
+
+## Instalação com Docker
+
+```bash
+git clone https://github.com/Mricieri33/conversor-mp3.git
+cd conversor-mp3
+cp .env.example .env     # preencha APP_USERNAME e APP_PASSWORD
+docker build -t conversor-mp3:dev .
+docker run -d --name conversor-mp3-dev --env-file .env \
+  -p 127.0.0.1:8000:10000 conversor-mp3:dev
+```
+
+Abra `http://localhost:8000`. Para parar e remover:
+
+```bash
+docker rm -f conversor-mp3-dev
+```
+
+No arquivo `.env`, escreva os valores sem aspas.
+
+### Testar pelo celular
+
+Troque `127.0.0.1` pelo endereço do computador na rede Wi-Fi (veja com
+`hostname -I`) e abra `http://ESSE-ENDERECO:8000` no celular. Faça isso só em
+rede de confiança: sem HTTPS, a senha trafega sem criptografia. O botão Colar
+não funciona nesse modo; cole o endereço manualmente.
+
+### Simular o plano Free do Render
+
+Acrescente ao `docker run`:
+
+```bash
+--cpus=0.1 --memory=512m --memory-swap=512m
+```
+
+## Desenvolvimento sem Docker
+
+Precisa de Python 3.12, FFmpeg e um runtime JavaScript (programa que executa
+JavaScript fora do navegador). O pacote `deno` abaixo instala um dentro do
+ambiente virtual (`.venv`, pasta com as bibliotecas só deste projeto).
+
+```bash
+python3.12 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt deno==2.9.8
+set -a; . ./.env; set +a
+uvicorn app.main:app --reload --port 8000
+```
+
+Converter pelo terminal, sem o site:
+
+```bash
+python -m app.converter 'URL-DO-VIDEO'
+```
+
+## Variáveis de ambiente
+
+| Variável | Obrigatória | Padrão | Para que serve |
+|---|---|---|---|
+| `APP_USERNAME` | sim | | usuário do login |
+| `APP_PASSWORD` | sim | | senha do login; use uma longa |
+| `MAX_DURATION_MINUTES` | não | `10` | duração máxima do vídeo |
+| `FILE_TTL_MINUTES` | não | `10` | prazo para apagar arquivo não baixado |
+| `PORT` | não | `10000` | porta do servidor no container; o Render define sozinho |
+
+Sem usuário e senha o servidor não inicia.
+
+## Uso
+
+1. Abra o site e faça login.
+2. Cole o endereço de um vídeo (botão **Colar** ou manualmente).
+3. Toque em **Converter** e acompanhe o andamento.
+4. Toque em **Baixar MP3**. No Android o arquivo vai para Downloads; no iPhone,
+   app Arquivos, pasta Downloads.
+
+`GET /health` responde `ok` sem login.
+
+## Mensagens de erro
+
+| Mensagem | O que fazer |
+|---|---|
+| URL inválida | cole o endereço de um único vídeo, não de uma playlist |
+| Vídeo indisponível | o vídeo é privado, restrito ou foi removido |
+| Vídeo longo demais | escolha outro ou aumente `MAX_DURATION_MINUTES` |
+| O provedor bloqueou o acesso | espere e tente mais tarde |
+| Conversão interrompida | o servidor reiniciou; envie de novo |
+
+## Limitações
+
+- **Bloqueio do provedor.** O YouTube pode recusar pedidos ("confirm you're not
+  a bot"), e isso é mais comum em servidores de nuvem.
+- **Velocidade.** Com 0,1 CPU, uma música de 5 minutos levou de 2 a 5 minutos.
+- **Memória.** Nos testes, o limite de 512 MB foi suficiente, com pouca folga.
+  Vídeos perto de 10 minutos não foram medidos.
+- **Atualização.** Quando o YouTube muda, atualize a versão do `yt-dlp` em
+  `requirements.txt` e gere a imagem de novo.
+
+## Estrutura
+
+```
+app/main.py        rotas FastAPI
+app/converter.py   lógica do yt-dlp, sem código web
+app/jobs.py        fila, status e limpeza
+app/config.py      variáveis de ambiente
+app/templates/     páginas HTML
+app/static/        CSS, JavaScript e HTMX 2.0.11
+```
+
+## Fluxo de Git
+
+- Branch única: `main`. O Render faz deploy automático a partir dela.
+- Mensagens no padrão Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`.
+- Antes de cada commit, confira `git status` e `git diff --stat`.
+- Nunca versione `.env`, `tmp/`, `.venv/`, `__pycache__/` nem arquivos `.mp3`.
+- Não use `git push --force` nem reescreva o histórico.
