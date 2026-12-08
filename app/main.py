@@ -20,6 +20,7 @@ from starlette.background import BackgroundTask
 from app.config import BASE_DIR, load_settings
 from app.converter import ConversionError
 from app.jobs import JobManager
+from app.security import LoginGuard
 
 APP_DIR = BASE_DIR / "app"
 templates = Jinja2Templates(directory=APP_DIR / "templates")
@@ -41,6 +42,8 @@ PUBLIC_PATHS = {
     "/static/icons/apple-touch-icon.png",
     "/static/icons/favicon-48.png",
 }
+guard = LoginGuard()
+log = logging.getLogger("uvicorn.error")
 # The form holds one address and one option; anything bigger is not from this page.
 MAX_BODY_BYTES = 10_000
 
@@ -52,7 +55,7 @@ INTERRUPTED = "Conversão interrompida, tente novamente."
 async def lifespan(app: FastAPI):
     # Never run open to the world because a variable was forgotten.
     if settings.auth_disabled:
-        logging.getLogger("uvicorn.error").warning("AUTH_DISABLED: anyone who can reach this server can use the app")
+        log.warning("AUTH_DISABLED: anyone who can reach this server can use the app")
     elif not settings.users:
         raise RuntimeError("APP_USERNAME and APP_PASSWORD must be set")
     jobs.start()
@@ -83,16 +86,35 @@ def _authorized(header: str) -> str | None:
 
 @app.middleware("http")
 async def basic_auth(request: Request, call_next):
-    protected = not settings.auth_disabled and request.url.path not in PUBLIC_PATHS
-    user = _authorized(request.headers.get("authorization", "")) if protected else None
-    request.state.user = user
-    if protected and user is None:
+    request.state.user = None
+    if settings.auth_disabled or request.url.path in PUBLIC_PATHS:
+        return await call_next(request)
+
+    address = client_address(request)
+    header = request.headers.get("authorization", "")
+    wait = guard.seconds_locked(address)
+    if not wait:
+        request.state.user = _authorized(header)
+        if request.state.user:
+            return await call_next(request)
+        # A first visit has no password yet: only a wrong one counts.
+        if header:
+            log.warning("wrong password from %s", address)
+            if guard.failed(address):
+                log.warning("login locked for %s", address)
+                wait = guard.lock_seconds
+    if wait:
+        minutes = (wait + 59) // 60
         return PlainTextResponse(
-            "Login necessário.",
-            status_code=401,
-            headers={"WWW-Authenticate": 'Basic realm="conversor-mp3", charset="UTF-8"'},
+            f"Muitas senhas erradas. Tente novamente em {minutes} min.",
+            status_code=429,
+            headers={"Retry-After": str(wait)},
         )
-    return await call_next(request)
+    return PlainTextResponse(
+        "Login necessário.",
+        status_code=401,
+        headers={"WWW-Authenticate": 'Basic realm="conversor-mp3", charset="UTF-8"'},
+    )
 
 
 def content_disposition(filename: str) -> str:

@@ -8,6 +8,8 @@ o servidor converte e o arquivo vai para a pasta Downloads do seu aparelho.
   - **MP3 320:** recodificado a 320 kbps; bem mais lento.
 - Nome do arquivo: cantor e música (o título até o primeiro parêntese).
 - Uma conversão por vez; as demais esperam na fila (até 10).
+- Após 8 senhas erradas em 15 minutos, o endereço fica bloqueado por 15 minutos.
+  Reiniciar o container libera.
 - Limite de pedidos: 2 em andamento e 5 a cada 10 minutos por login (ou por
   endereço, com o login desligado), e 30 por hora no total. Reiniciar o servidor zera a contagem.
 - Nada fica guardado: o arquivo é apagado após o download, ou em 10 minutos.
@@ -144,8 +146,7 @@ offline.
 
 O app roda num container protegido, que escuta apenas em `127.0.0.1:8033`. O
 Funnel cria um endereço HTTPS público que leva só até ele. A senha é
-obrigatória, com 6 caracteres ou mais. Como não há limite de tentativas de
-login, prefira 16 ou mais.
+obrigatória, com 6 caracteres ou mais; senhas longas continuam mais seguras.
 
 ```bash
 ./scripts/rodar-protegido.sh                      # monta e inicia
@@ -161,6 +162,26 @@ Para definir ou trocar um login (1 é o seu, 2 é o de outra pessoa) e aplicar:
 ./scripts/usuario.sh 1
 ./scripts/usuario.sh 2
 ./scripts/rodar-protegido.sh
+```
+
+### Início automático
+
+Docker, Tailscale e o firewall iniciam com o computador, o container volta
+sozinho (`--restart unless-stopped`) e o Funnel ligado com `--bg` é mantido.
+Confira com:
+
+```bash
+systemctl is-enabled docker tailscaled conversor33-firewall
+```
+
+Depois de `rodar-protegido.sh parar`, é preciso iniciar de novo à mão. O
+computador não pode estar suspenso.
+
+### Ver se está sendo usado
+
+```bash
+./scripts/status.sh          # resumo
+./scripts/status.sh vivo     # acompanha em tempo real (Ctrl+C para sair)
 ```
 
 Para parar:
@@ -181,13 +202,14 @@ app/main.py        rotas FastAPI
 app/converter.py   lógica do yt-dlp, sem código web
 app/jobs.py        fila, status e limpeza
 app/config.py      variáveis de ambiente
+app/security.py    bloqueio após senhas erradas
 app/templates/     páginas HTML
 app/static/        CSS, JavaScript e HTMX 2.0.11
 ```
 
 ## Fluxo de Git
 
-- Branch única: `main`. O Render faz deploy automático a partir dela.
+- Mudanças em uma branch própria, enviadas por pull request para a `main`.
 - Mensagens no padrão Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`.
 - Antes de cada commit, confira `git status` e `git diff --stat`.
 - Nunca versione `.env`, `tmp/`, `.venv/`, `__pycache__/` nem arquivos de áudio.
