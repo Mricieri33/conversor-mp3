@@ -87,6 +87,7 @@ python -m app.converter 'URL-DO-VIDEO' mp3
 | `APP_USERNAME` | sim, com login | | usuário do login |
 | `APP_PASSWORD` | sim, com login | | senha do login; use uma longa |
 | `APP_USERNAME_2`, `APP_PASSWORD_2` | não | | segundo login, para outra pessoa |
+| `APP_USERNAME_3` … `_9`, `APP_PASSWORD_3` … `_9` | não | | demais logins, até 9 no total |
 | `SESSION_SECRET` | não | aleatória | assina o cookie de login; o script de execução cria |
 | `SESSION_DAYS` | não | `30` | validade do login |
 | `COOKIE_SECURE` | não | `true` | `false` só para login por HTTP em outro aparelho |
@@ -166,6 +167,7 @@ Para definir ou trocar um login (1 é o seu, 2 é o de outra pessoa) e aplicar:
 ```bash
 ./scripts/usuario.sh 1
 ./scripts/usuario.sh 2
+./scripts/usuario.sh 3      # outras contas: números até 9
 ./scripts/rodar-protegido.sh
 ```
 

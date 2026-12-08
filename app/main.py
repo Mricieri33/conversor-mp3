@@ -36,6 +36,7 @@ PUBLIC_PATHS = {
     "/entrar",
     "/sair",
     "/static/style.css",
+    "/static/senha.js",
     "/static/manifest.json",
     "/static/icons/icon.svg",
     "/static/icons/icon-192.png",

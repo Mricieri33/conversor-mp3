@@ -20,10 +20,11 @@ start() {
   local password
   password="$(value APP_PASSWORD)"
   [ "${#password}" -ge 6 ] || fail "APP_PASSWORD precisa de 6 caracteres ou mais"
-  if [ -n "$(value APP_USERNAME_2)" ]; then
-    password="$(value APP_PASSWORD_2)"
-    [ "${#password}" -ge 6 ] || fail "APP_PASSWORD_2 precisa de 6 caracteres ou mais"
-  fi
+  for suffix in _{2..9}; do
+    [ -n "$(value "APP_USERNAME$suffix")" ] || continue
+    password="$(value "APP_PASSWORD$suffix")"
+    [ "${#password}" -ge 6 ] || fail "APP_PASSWORD$suffix precisa de 6 caracteres ou mais"
+  done
 
   # Key that signs the login cookies: kept so that a restart does not log people out.
   if [ -z "$(value SESSION_SECRET)" ]; then
