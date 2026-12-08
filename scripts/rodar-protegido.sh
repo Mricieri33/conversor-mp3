@@ -25,6 +25,12 @@ start() {
     [ "${#password}" -ge 6 ] || fail "APP_PASSWORD_2 precisa de 6 caracteres ou mais"
   fi
 
+  # Key that signs the login cookies: kept so that a restart does not log people out.
+  if [ -z "$(value SESSION_SECRET)" ]; then
+    sed -i '/^SESSION_SECRET=/d' .env
+    printf '\nSESSION_SECRET=%s\n' "$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')" >>.env
+  fi
+
   docker network inspect "$NETWORK" >/dev/null 2>&1 ||
     docker network create --subnet "$SUBNET" \
       --opt com.docker.network.bridge.name="$BRIDGE" "$NETWORK" >/dev/null

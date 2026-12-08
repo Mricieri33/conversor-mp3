@@ -8,13 +8,13 @@ o servidor converte e o arquivo vai para a pasta Downloads do seu aparelho.
   - **MP3 320:** recodificado a 320 kbps; bem mais lento.
 - Nome do arquivo: cantor e música (o título até o primeiro parêntese).
 - Uma conversão por vez; as demais esperam na fila (até 10).
-- Após 8 senhas erradas em 15 minutos, o endereço fica bloqueado por 15 minutos.
-  Reiniciar o container libera.
+- Após 8 senhas erradas em 15 minutos, novos logins daquele endereço ficam
+  bloqueados por 15 minutos. Reiniciar o container libera.
 - Limite de pedidos: 2 em andamento e 5 a cada 10 minutos por login (ou por
   endereço, com o login desligado), e 30 por hora no total. Reiniciar o servidor zera a contagem.
 - Nada fica guardado: o arquivo é apagado após o download, ou em 10 minutos.
-- Login (HTTP Basic Auth, usuário e senha pedidos pelo navegador), ligado por
-  padrão e desligável com `AUTH_DISABLED=true`.
+- Tela de login com botão **Sair**, ligada por padrão e desligável com
+  `AUTH_DISABLED=true`. A sessão dura 30 dias.
 
 Use apenas com conteúdo que você tem o direito de baixar.
 
@@ -48,6 +48,7 @@ Troque `127.0.0.1` pelo endereço do computador na rede Wi-Fi (veja com
 `hostname -I`) e abra `http://ESSE-ENDERECO:8000` no celular. Faça isso só em
 rede de confiança: sem HTTPS, a senha trafega sem criptografia. O botão Colar
 não funciona nesse modo; cole o endereço manualmente.
+Para o login funcionar assim, acrescente `COOKIE_SECURE=false` ao `.env`.
 
 ### Simular o plano Free do Render
 
@@ -86,6 +87,9 @@ python -m app.converter 'URL-DO-VIDEO' mp3
 | `APP_USERNAME` | sim, com login | | usuário do login |
 | `APP_PASSWORD` | sim, com login | | senha do login; use uma longa |
 | `APP_USERNAME_2`, `APP_PASSWORD_2` | não | | segundo login, para outra pessoa |
+| `SESSION_SECRET` | não | aleatória | assina o cookie de login; o script de execução cria |
+| `SESSION_DAYS` | não | `30` | validade do login |
+| `COOKIE_SECURE` | não | `true` | `false` só para login por HTTP em outro aparelho |
 | `AUTH_DISABLED` | não | `false` | `true` dispensa o login e deixa o site aberto |
 | `MAX_DURATION_MINUTES` | não | `10` | duração máxima do vídeo |
 | `FILE_TTL_MINUTES` | não | `10` | prazo para apagar arquivo não baixado |

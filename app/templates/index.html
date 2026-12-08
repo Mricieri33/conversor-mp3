@@ -20,6 +20,12 @@
 <body>
   <main>
     <h1><img src="/static/icons/icon.svg" alt="" width="40" height="40">Conversor 33</h1>
+    {% if user %}
+    <form class="session" method="post" action="/sair">
+      <span>{{ user }}</span>
+      <button type="submit" class="secondary" id="sair">Sair</button>
+    </form>
+    {% endif %}
     <form hx-post="/converter" hx-target="#tarefas" hx-swap="afterbegin" hx-disabled-elt="find button[type=submit]">
       <label for="url">Endereço do vídeo</label>
       <div class="field">

@@ -1,9 +1,6 @@
 """Rotas FastAPI."""
 
-import base64
-import binascii
 import logging
-import secrets
 import time
 import unicodedata
 from contextlib import asynccontextmanager
@@ -12,7 +9,7 @@ from typing import Annotated
 from urllib.parse import quote
 
 from fastapi import FastAPI, Form, Header, Request
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.background import BackgroundTask
@@ -20,7 +17,7 @@ from starlette.background import BackgroundTask
 from app.config import BASE_DIR, load_settings
 from app.converter import ConversionError
 from app.jobs import JobManager
-from app.security import LoginGuard, is_home
+from app.security import LoginGuard, Sessions, check_credentials, is_home
 
 APP_DIR = BASE_DIR / "app"
 templates = Jinja2Templates(directory=APP_DIR / "templates")
@@ -32,9 +29,13 @@ jobs = JobManager(
     max_per_client=settings.rate_limit_per_client,
     max_per_hour=settings.rate_limit_per_hour,
 )
-# Phones fetch these without the saved login when adding the app to the home screen.
+# Reachable without a session: the login page, its files, and what phones fetch
+# when adding the app to the home screen.
 PUBLIC_PATHS = {
     "/health",
+    "/entrar",
+    "/sair",
+    "/static/style.css",
     "/static/manifest.json",
     "/static/icons/icon.svg",
     "/static/icons/icon-192.png",
@@ -43,6 +44,7 @@ PUBLIC_PATHS = {
     "/static/icons/favicon-48.png",
 }
 guard = LoginGuard()
+sessions = Sessions(settings.session_secret, settings.session_days * 86400)
 log = logging.getLogger("uvicorn.error")
 # The form holds one address and one option; anything bigger is not from this page.
 MAX_BODY_BYTES = 10_000
@@ -70,65 +72,92 @@ app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 
 
-def _authorized(header: str) -> str | None:
-    """Return the name of the login that matches, if any."""
-    scheme, _, encoded = header.partition(" ")
-    if scheme.lower() != "basic":
-        return None
-    try:
-        username, _, password = base64.b64decode(encoded, validate=True).partition(b":")
-    except (binascii.Error, ValueError):
-        return None
-    # Check every login, so the time spent does not reveal which name exists.
-    found = None
-    for name, expected in settings.users:
-        if secrets.compare_digest(username, name.encode()) & secrets.compare_digest(password, expected.encode()):
-            found = name
-    return found
+SESSION_COOKIE = "sessao"
+HOME_MESSAGE = "Nesta rede, apenas a conta principal pode usar."
 
 
-def _ask_login(message: str) -> PlainTextResponse:
-    return PlainTextResponse(
-        message,
-        status_code=401,
-        headers={"WWW-Authenticate": 'Basic realm="conversor-mp3", charset="UTF-8"'},
+def _barred_at_home(user: str, request: Request) -> bool:
+    return bool(
+        settings.home_only_user
+        and user != settings.home_only_user
+        and is_home(client_address(request), settings.home_networks_file)
     )
 
 
+def _from_another_site(request: Request) -> bool:
+    return request.headers.get("sec-fetch-site", "") == "cross-site"
+
+
 @app.middleware("http")
-async def basic_auth(request: Request, call_next):
+async def require_login(request: Request, call_next):
     request.state.user = None
     if settings.auth_disabled or request.url.path in PUBLIC_PATHS:
         return await call_next(request)
+    user = sessions.read(request.cookies.get(SESSION_COOKIE, ""), settings.users)
+    if user and not _barred_at_home(user, request):
+        request.state.user = user
+        return await call_next(request)
+    # HTMX would paste a redirected page inside a card: tell it to change pages.
+    if request.headers.get("hx-request") == "true":
+        return PlainTextResponse("Sessão encerrada.", status_code=401, headers={"HX-Redirect": "/entrar"})
+    return RedirectResponse("/entrar", status_code=303)
 
+
+def _login_page(request: Request, error: str = "", status_code: int = 200):
+    return templates.TemplateResponse(request, "login.html", {"error": error}, status_code=status_code)
+
+
+@app.get("/entrar", response_class=HTMLResponse)
+async def login_form(request: Request):
+    if settings.auth_disabled:
+        return RedirectResponse("/", status_code=303)
+    return _login_page(request)
+
+
+@app.post("/entrar", response_class=HTMLResponse)
+async def login(request: Request, username: Annotated[str, Form()] = "", password: Annotated[str, Form()] = ""):
+    if _from_another_site(request):
+        return PlainTextResponse("Requisição não permitida.", status_code=403)
     address = client_address(request)
-    header = request.headers.get("authorization", "")
     wait = guard.seconds_locked(address)
     if not wait:
-        request.state.user = _authorized(header)
-        if request.state.user:
-            if (
-                settings.home_only_user
-                and request.state.user != settings.home_only_user
-                and is_home(address, settings.home_networks_file)
-            ):
-                # 401 makes the browser ask again, so the main login can be typed.
-                return _ask_login("Nesta rede, apenas a conta principal pode usar.")
-            return await call_next(request)
-        # A first visit has no password yet: only a wrong one counts.
-        if header:
+        user = check_credentials(username.strip(), password, settings.users)
+        if user is None:
             log.warning("wrong password from %s", address)
-            if guard.failed(address):
-                log.warning("login locked for %s", address)
-                wait = guard.lock_seconds
-    if wait:
-        minutes = (wait + 59) // 60
-        return PlainTextResponse(
-            f"Muitas senhas erradas. Tente novamente em {minutes} min.",
-            status_code=429,
-            headers={"Retry-After": str(wait)},
-        )
-    return _ask_login("Login necessário.")
+            if not guard.failed(address):
+                return _login_page(request, "Usuário ou senha incorretos.", 401)
+            log.warning("login locked for %s", address)
+            wait = guard.lock_seconds
+        elif _barred_at_home(user, request):
+            return _login_page(request, HOME_MESSAGE, 403)
+        else:
+            response = RedirectResponse("/", status_code=303)
+            response.set_cookie(
+                SESSION_COOKIE,
+                sessions.create(user, dict(settings.users)[user]),
+                max_age=sessions.lifetime_seconds,
+                httponly=True,
+                samesite="lax",
+                secure=settings.cookie_secure,
+            )
+            return response
+    minutes = (wait + 59) // 60
+    page = _login_page(request, f"Muitas senhas erradas. Tente novamente em {minutes} min.", 429)
+    page.headers["Retry-After"] = str(wait)
+    return page
+
+
+@app.post("/sair")
+async def logout(request: Request):
+    if _from_another_site(request):
+        return PlainTextResponse("Requisição não permitida.", status_code=403)
+    token = request.cookies.get(SESSION_COOKIE, "")
+    # Only a real session is worth remembering as ended.
+    if sessions.read(token, settings.users):
+        sessions.revoke(token)
+    response = RedirectResponse("/entrar", status_code=303)
+    response.delete_cookie(SESSION_COOKIE)
+    return response
 
 
 def content_disposition(filename: str) -> str:
@@ -180,7 +209,9 @@ async def health() -> str:
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
-    return templates.TemplateResponse(request, "index.html", {"max_minutes": settings.max_duration_minutes})
+    context = {"max_minutes": settings.max_duration_minutes, "user": request.state.user}
+    # no-store: after logging out, the back button must not show the page again.
+    return templates.TemplateResponse(request, "index.html", context, headers={"Cache-Control": "no-store"})
 
 
 @app.post("/converter", response_class=HTMLResponse)
