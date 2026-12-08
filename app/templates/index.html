@@ -1,1 +1,31 @@
-<!doctype html><title>conversor-mp3</title>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="htmx-config" content='{"allowEval": false, "includeIndicatorStyles": false}'>
+  <title>Conversor MP3</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/clipboard.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Conversor MP3</h1>
+    <form hx-post="/converter" hx-target="#tarefas" hx-swap="afterbegin" hx-disabled-elt="find button[type=submit]">
+      <label for="url">Endereço do vídeo</label>
+      <div class="field">
+        <input id="url" name="url" type="text" inputmode="url" autocomplete="off" autocapitalize="off"
+               spellcheck="false" placeholder="https://..." required>
+        <button id="colar" type="button" class="secondary">Colar</button>
+      </div>
+      <button type="submit">Converter</button>
+      <p class="hint">Um vídeo por vez, até {{ max_minutes }} minutos. A conversão pode levar alguns minutos.</p>
+    </form>
+    <p id="aviso" class="notice" role="status" hidden></p>
+    <section id="tarefas" aria-live="polite"></section>
+  </main>
+</body>
+</html>
