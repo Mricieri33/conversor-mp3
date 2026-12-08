@@ -1,0 +1,4 @@
+# Copie para terraform.tfvars (fora do Git) e preencha.
+project_id = "seu-projeto-conversor"
+# region = "us-east1"
+# zone   = "us-east1-b"

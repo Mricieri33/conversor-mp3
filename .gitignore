@@ -8,3 +8,8 @@ __pycache__/
 *.mp3
 *.m4a
 cookies.txt
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
