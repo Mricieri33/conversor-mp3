@@ -42,7 +42,7 @@ class VideoTooLong(ConversionError):
 
 
 class ProviderBlocked(ConversionError):
-    message = "O provedor bloqueou o acesso do servidor. Tente mais tarde."
+    message = "O provedor bloqueou o acesso. Recarregue a página e tente novamente."
 
 
 # "m4a" keeps the original AAC audio (fast); "mp3" re-encodes at 320 kbps (slow).

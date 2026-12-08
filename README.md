@@ -103,7 +103,7 @@ Sem usuário e senha o servidor não inicia.
 | URL inválida | cole o endereço de um único vídeo, não de uma playlist |
 | Vídeo indisponível | o vídeo é privado, restrito ou foi removido |
 | Vídeo longo demais | escolha outro ou aumente `MAX_DURATION_MINUTES` |
-| O provedor bloqueou o acesso | espere e tente mais tarde |
+| O provedor bloqueou o acesso | o servidor já tentou mais 3 vezes; recarregue a página e tente novamente, ou espere |
 | Conversão interrompida | o servidor reiniciou; envie de novo |
 
 ## Limitações

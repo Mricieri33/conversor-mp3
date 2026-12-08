@@ -13,12 +13,14 @@ from collections import deque
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from app.converter import FORMATS, ConversionError, Result, convert, validate_url
+from app.converter import FORMATS, ConversionError, ProviderBlocked, Result, convert, validate_url
 
 log = logging.getLogger("uvicorn.error")
 
 _JOB_DIR = re.compile(r"[0-9a-f]{32}")
 CLEANUP_INTERVAL_SECONDS = 30
+# Waits before each new attempt when the provider blocks us: 3 retries at most.
+RETRY_DELAYS_SECONDS = (5, 10, 20)
 
 
 class QueueFull(ConversionError):
@@ -130,6 +132,22 @@ class JobManager:
                 job.started_at = time.time()
             self._run(job)
 
+    def _convert_with_retries(self, job: Job, on_progress) -> Result:
+        """Try again only after a provider block, which is often temporary."""
+        for attempt, delay in enumerate((*RETRY_DELAYS_SECONDS, None), start=1):
+            try:
+                return convert(
+                    job.url, self.tmp_dir / job.id, self.max_duration_minutes, on_progress, job.audio_format
+                )
+            except ProviderBlocked:
+                if delay is None:
+                    raise
+                log.warning("provider block, retry %d of %d in %d s", attempt, len(RETRY_DELAYS_SECONDS), delay)
+                on_progress(f"provedor bloqueou, nova tentativa {attempt} de {len(RETRY_DELAYS_SECONDS)}", None)
+                if self._stopped.wait(delay):
+                    raise
+                on_progress(f"tentativa {attempt + 1}: analisando o vídeo", None)
+
     def _run(self, job: Job) -> None:
         def on_progress(stage: str, percent: float | None) -> None:
             with self._changed:
@@ -137,9 +155,7 @@ class JobManager:
 
         result, error = None, ""
         try:
-            result = convert(
-                job.url, self.tmp_dir / job.id, self.max_duration_minutes, on_progress, job.audio_format
-            )
+            result = self._convert_with_retries(job, on_progress)
         except ConversionError as exc:
             error = str(exc)
         except Exception:
