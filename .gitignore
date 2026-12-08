@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+tmp/
+.venv/
+__pycache__/
+*.pyc
+*.mp3
+cookies.txt
