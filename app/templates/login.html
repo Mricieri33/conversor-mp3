@@ -23,10 +23,13 @@
       </div>
       <label for="password">Senha</label>
       <div class="field">
-        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <input id="password" name="password" type="password" autocomplete="current-password"
+               autocapitalize="none" spellcheck="false" required>
+        <button type="button" class="secondary" id="mostrar" aria-controls="password" aria-pressed="false" hidden>Mostrar</button>
       </div>
       <button type="submit">Entrar</button>
     </form>
   </main>
+  <script src="/static/senha.js"></script>
 </body>
 </html>
