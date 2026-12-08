@@ -88,6 +88,7 @@ python -m app.converter 'URL-DO-VIDEO' mp3
 | `FILE_TTL_MINUTES` | não | `10` | prazo para apagar arquivo não baixado |
 | `RATE_LIMIT_PER_CLIENT` | não | `5` | pedidos por visitante a cada 10 minutos |
 | `RATE_LIMIT_PER_HOUR` | não | `30` | pedidos por hora, somando todos |
+| `TRUST_PROXY` | não | `false` | `true` atrás de um túnel no seu computador |
 | `PORT` | não | `10000` | porta do servidor no container; o Render define sozinho |
 
 Sem usuário e senha o servidor não inicia, salvo com `AUTH_DISABLED=true`.
@@ -137,6 +138,31 @@ offline.
   Vídeos perto de 10 minutos não foram medidos.
 - **Atualização.** Quando o YouTube muda, atualize a versão do `yt-dlp` em
   `requirements.txt` e gere a imagem de novo.
+
+## Publicar a partir do seu computador (Tailscale Funnel)
+
+O app roda num container protegido, que escuta apenas em `127.0.0.1:8033`. O
+Funnel cria um endereço HTTPS público que leva só até ele. A senha é
+obrigatória e precisa ter 16 caracteres ou mais.
+
+```bash
+./scripts/rodar-protegido.sh                      # monta e inicia
+sudo ./scripts/bloquear-rede-local.sh instalar    # impede acesso à sua rede
+./scripts/rodar-protegido.sh verificar            # confere o bloqueio
+sudo tailscale funnel --bg 8033                   # publica
+tailscale funnel status                           # mostra o endereço
+```
+
+Para parar:
+
+```bash
+sudo tailscale funnel reset      # apaga toda a configuração do Funnel
+./scripts/rodar-protegido.sh parar
+sudo ./scripts/bloquear-rede-local.sh remover
+```
+
+Isolamento de container reduz o risco, mas não o elimina. Mantenha o sistema, o
+Docker e o `yt-dlp` atualizados.
 
 ## Estrutura
 

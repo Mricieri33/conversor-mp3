@@ -26,6 +26,7 @@ class Settings:
     rate_limit_per_client: int
     rate_limit_per_hour: int
     on_render: bool
+    trust_proxy: bool
     tmp_dir: Path
 
 
@@ -44,5 +45,6 @@ def load_settings() -> Settings:
         rate_limit_per_client=_positive_int("RATE_LIMIT_PER_CLIENT", 5),
         rate_limit_per_hour=_positive_int("RATE_LIMIT_PER_HOUR", 30),
         on_render=bool(os.getenv("RENDER")),
+        trust_proxy=os.getenv("TRUST_PROXY", "").strip().lower() == "true",
         tmp_dir=BASE_DIR / "tmp",
     )

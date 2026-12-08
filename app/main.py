@@ -114,8 +114,14 @@ async def limit_body_size(request: Request, call_next):
 def client_address(request: Request) -> str:
     # On Render every connection comes from its proxy, which reports the visitor here.
     # A visitor may forge this value, which is why there is also an hourly total.
-    forwarded = request.headers.get("x-forwarded-for", "") if settings.on_render else ""
-    return forwarded.split(",")[0].strip() or (request.client.host if request.client else "")
+    forwarded = request.headers.get("x-forwarded-for", "")
+    address = ""
+    if settings.on_render:
+        address = forwarded.split(",")[0]
+    elif settings.trust_proxy:
+        # A local tunnel: only the entry it added itself, the last one, is reliable.
+        address = forwarded.split(",")[-1]
+    return address.strip() or (request.client.host if request.client else "")
 
 
 @app.get("/health", response_class=PlainTextResponse)

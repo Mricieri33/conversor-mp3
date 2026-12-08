@@ -114,6 +114,7 @@ class JobManager:
             self._jobs[job.id] = job
             self._queue.append(job.id)
             self._changed.notify_all()
+            log.info("job accepted from %s", client or "unknown")
             return replace(job)
 
     def get(self, job_id: str) -> tuple[Job | None, int]:
